@@ -12,7 +12,8 @@
 #define MAX_NUM_OF_LIG_TORSION 48
 #define MAX_NUM_OF_FLEX_TORSION 1
 #define MAX_NUM_OF_RIGID 48
-#define MAX_NUM_OF_ATOMS 130 
+#define MAX_NUM_OF_ATOMS 130
+#define MAX_NUM_OF_TETHERS 32
 #define SIZE_OF_MOLEC_STRUC ((3+4+MAX_NUM_OF_LIG_TORSION+MAX_NUM_OF_FLEX_TORSION+ 1)*sizeof(float) )
 #define SIZE_OF_CHANGE_STRUC ((3+3+MAX_NUM_OF_LIG_TORSION+MAX_NUM_OF_FLEX_TORSION + 1)*sizeof(float))
 #define MAX_HESSIAN_MATRIX_SIZE ((6 +  MAX_NUM_OF_LIG_TORSION + MAX_NUM_OF_FLEX_TORSION)*(6 +  MAX_NUM_OF_LIG_TORSION + MAX_NUM_OF_FLEX_TORSION + 1) / 2)
@@ -141,6 +142,15 @@ typedef struct {
 	m_coords_cl m_coords;
 	m_minus_forces minus_forces;
 	ligand_cl ligand;
+	// ---- Scaffold position tethers (flat-bottom quadratic restraints) ----
+	// Appended at the END of m_cl on purpose: every pre-existing member keeps its
+	// offset, so an untethered run (num_tethers == 0) behaves exactly like stock.
+	// Rides the existing whole-struct upload: no new cl_mem, no kernel-arg change.
+	int   num_tethers;
+	int   tether_atom[MAX_NUM_OF_TETHERS];
+	float tether_ref [MAX_NUM_OF_TETHERS][3];
+	float tether_k   [MAX_NUM_OF_TETHERS];
+	float tether_tol [MAX_NUM_OF_TETHERS];
 } m_cl;
 
 typedef struct {

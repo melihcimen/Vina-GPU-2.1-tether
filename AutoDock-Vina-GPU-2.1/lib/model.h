@@ -31,6 +31,7 @@
 #include "precalculate.h"
 #include "igrid.h"
 #include "grid_dim.h"
+#include "tether.h"
 
 
 /*
@@ -109,6 +110,12 @@ struct model {
 	atom_type::t atom_typing_used() const { return m_atom_typing_used; }
 
 	sz num_movable_atoms() const { return m_num_movable_atoms; } 
+	// ---- Scaffold position tethers (flat-bottom quadratic restraints) ----
+	void add_tether(const tether_restraint& t) { m_tethers.push_back(t); }
+	void clear_tethers() { m_tethers.clear(); }
+	bool has_tethers() const { return !m_tethers.empty(); }
+	const std::vector<tether_restraint>& tethers() const { return m_tethers; }
+	sz num_movable_atoms_for_tether() const { return m_num_movable_atoms; }
 	//定义一个返回unsigned int类型数据的函数num_movable_atoms，返回私有成员m_num_movable_atoms
 	sz num_internal_pairs() const; 
 	//定义一个函数num_other_pairs，返回other_pairs容器的大小（unsigned int类型数据）
@@ -437,6 +444,7 @@ private:
 	interacting_pairs other_pairs; // all except internal to one ligand: ligand-other ligands; ligand-flex/inflex; flex-flex/inflex
 
 	sz m_num_movable_atoms; //声明一个unsigned int类型数据
+	std::vector<tether_restraint> m_tethers; // scaffold position tethers
 	atom_type::t m_atom_typing_used;//声明一个t类型数据，t是枚举类型
 public:
 		vector_mutable<ligand> ligands; //声明一个vector_mutable容器ligands，其元素为ligand类

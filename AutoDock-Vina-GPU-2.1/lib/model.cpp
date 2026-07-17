@@ -1327,6 +1327,11 @@ fl model::eval_deriv  (const precalculate& p, const igrid& ig, const vec& v, con
 	e += eval_interacting_pairs_deriv(p, v[2], other_pairs, coords, minus_forces); // adds to minus_forces
 	VINA_FOR_IN(i, ligands)
 		e += eval_interacting_pairs_deriv(p, v[0], ligands[i].pairs, coords, minus_forces); // adds to minus_forces
+	// TETHER: flat-bottom quadratic restraint. Added here so it covers both the MC
+	// search and refinement, and is projected to conf-space by the derivative calls below.
+	if (!m_tethers.empty())
+		e += eval_tether_deriv(m_tethers, coords, minus_forces);
+
 	// calculate derivatives
 	ligands.derivative(coords, minus_forces, g.ligands);
 	flex   .derivative(coords, minus_forces, g.flex); // inflex forces are ignored

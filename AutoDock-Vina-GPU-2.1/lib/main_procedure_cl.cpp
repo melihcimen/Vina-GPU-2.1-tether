@@ -566,6 +566,26 @@ void main_procedure_cl(cache& c, const std::vector<model>& ms,  const precalcula
 			m_ptr->ligand.rigid.children_map[parent_index][i] = true;
 		}
 		m_ptr->m_num_movable_atoms = m.num_movable_atoms();
+
+		// ---- Scaffold position tethers -> device table ----
+		// The host model's movable-atom indices are built 1:1 into m_cl in the same order,
+		// so a CPU tether index is directly a valid device index (no remapping needed).
+		// This rides the existing whole-struct upload of m_cl below; no new cl_mem.
+		{
+			const std::vector<tether_restraint>& ts_tethers = m.tethers();
+			int nt = (int)ts_tethers.size();
+			if (nt > MAX_NUM_OF_TETHERS) nt = MAX_NUM_OF_TETHERS; // guarded at the CLI layer too
+			m_ptr->num_tethers = nt;
+			for (int i = 0; i < nt; i++) {
+				m_ptr->tether_atom[i]   = (int)ts_tethers[i].atom;
+				m_ptr->tether_ref[i][0] = (float)ts_tethers[i].ref[0];
+				m_ptr->tether_ref[i][1] = (float)ts_tethers[i].ref[1];
+				m_ptr->tether_ref[i][2] = (float)ts_tethers[i].ref[2];
+				m_ptr->tether_k[i]      = (float)ts_tethers[i].k;
+				m_ptr->tether_tol[i]    = (float)ts_tethers[i].tol;
+			}
+		}
+
 		size_t m_size = sizeof(m_cl);
 
 		// Init ligand atom coords

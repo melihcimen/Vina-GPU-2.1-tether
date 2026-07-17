@@ -45,6 +45,13 @@
 #include "coords.h" // add_to_output_container
 #include "main_procedure_cl.h"
 #include <experimental/filesystem>
+#include "tether.h"          // scaffold position tethering
+#include "prepare_tether.h"  // --prepare_tether (non-docking scaffold prep)
+#include "kernel2.h"         // MAX_NUM_OF_TETHERS (device tether-table capacity)
+#include <fstream>
+#include <iomanip>
+#include <limits>
+#include <boost/algorithm/string.hpp>
 
 using boost::filesystem::path;
 
@@ -144,6 +151,255 @@ std::string vina_remark(fl e, fl lb, fl ub) {
 		<< "  " << std::setw(9) << std::setprecision(3) << ub
 		<< '\n';
 	return remark.str();
+}
+
+// ============================================================================
+// Scaffold position tethering (flat-bottom quadratic restraints).
+// Ported from the CPU fork (src/lib/vina.cpp). That fork carries this logic on
+// its Vina class; this repo predates that class, so the same logic lives here
+// as free functions taking `model&`. Behavior is intended to be identical.
+// ============================================================================
+
+// One scaffold atom given by COORDINATE (no index), for --tether_reference.
+struct tether_reference_atom {
+	vec pos;    // reference coordinate (x, y, z)
+	double tol; // NaN => use the global --tether_tol
+};
+
+// Reads a tether file: one restraint per line, "atom x y z tol", '#' comments.
+std::vector<tether_restraint> read_tether_file(const std::string& filename, double global_k) {
+	std::ifstream in(filename.c_str());
+	if (!in)
+		throw std::runtime_error("Cannot open tether file: " + filename);
+
+	std::vector<tether_restraint> tethers;
+	std::string line;
+	int line_number = 0;
+	while (std::getline(in, line)) {
+		++line_number;
+		std::string trimmed = boost::algorithm::trim_copy(line);
+		if (trimmed.empty() || trimmed[0] == '#')
+			continue; // skip blank lines and comments
+
+		std::istringstream ss(trimmed);
+		int atom;
+		double x, y, z, tol;
+		std::string extra;
+		if (!(ss >> atom >> x >> y >> z >> tol))
+			throw std::runtime_error("Malformed tether file line " + std::to_string(line_number)
+			                         + " (expected 'atom x y z tol'): " + line);
+		if (ss >> extra)
+			throw std::runtime_error("Too many fields on tether file line " + std::to_string(line_number)
+			                         + " (expected exactly 5: 'atom x y z tol'): " + line);
+		tether_restraint t;
+		t.atom = (sz)atom;
+		t.ref = vec(x, y, z);
+		t.k = global_k;
+		t.tol = tol;
+		tethers.push_back(t);
+	}
+	return tethers;
+}
+
+// Reads a --tether_reference file: plain "x y z [tol]" list, or a .pdb/.pdbqt
+// (ATOM/HETATM records). Format auto-detected.
+std::vector<tether_reference_atom> read_tether_reference_file(const std::string& filename) {
+	std::ifstream in(filename.c_str());
+	if (!in)
+		throw std::runtime_error("Cannot open tether reference file: " + filename);
+
+	std::vector<std::string> lines;
+	std::string line;
+	while (std::getline(in, line))
+		lines.push_back(line);
+
+	bool pdb_mode = false;
+	std::string lower = boost::algorithm::to_lower_copy(filename);
+	if (boost::algorithm::ends_with(lower, ".pdb") || boost::algorithm::ends_with(lower, ".pdbqt"))
+		pdb_mode = true;
+	if (!pdb_mode) {
+		VINA_FOR_IN(i, lines) {
+			std::string t = boost::algorithm::trim_left_copy(lines[i]);
+			if (boost::algorithm::starts_with(t, "ATOM") || boost::algorithm::starts_with(t, "HETATM")) {
+				pdb_mode = true;
+				break;
+			}
+		}
+	}
+
+	const double NA = std::numeric_limits<double>::quiet_NaN();
+	std::vector<tether_reference_atom> refs;
+	int line_number = 0;
+	VINA_FOR_IN(i, lines) {
+		++line_number;
+		const std::string& raw = lines[i];
+		if (pdb_mode) {
+			// PDB fixed columns 31-54 (0-indexed substrings 30..38, 38..46, 46..54).
+			if (!(boost::algorithm::starts_with(raw, "ATOM") || boost::algorithm::starts_with(raw, "HETATM")))
+				continue;
+			if (raw.size() < 54)
+				throw std::runtime_error("Truncated ATOM/HETATM record on tether reference file line "
+				                         + std::to_string(line_number) + ": " + raw);
+			try {
+				double x = std::stod(raw.substr(30, 8));
+				double y = std::stod(raw.substr(38, 8));
+				double z = std::stod(raw.substr(46, 8));
+				tether_reference_atom a;
+				a.pos = vec(x, y, z);
+				a.tol = NA; // no per-atom tol in a PDB record; use the global default
+				refs.push_back(a);
+			} catch (const std::exception&) {
+				throw std::runtime_error("Malformed coordinates on tether reference file line "
+				                         + std::to_string(line_number) + ": " + raw);
+			}
+		} else {
+			std::string trimmed = boost::algorithm::trim_copy(raw);
+			if (trimmed.empty() || trimmed[0] == '#')
+				continue;
+			std::istringstream ss(trimmed);
+			double x, y, z;
+			if (!(ss >> x >> y >> z))
+				throw std::runtime_error("Malformed tether reference file line " + std::to_string(line_number)
+				                         + " (expected 'x y z [tol]'): " + raw);
+			// Read the optional 4th field as a token first, so a failed numeric
+			// extraction doesn't clobber the NaN sentinel.
+			double tol = NA;
+			std::string tok;
+			if (ss >> tok) {
+				try {
+					tol = std::stod(tok);
+				} catch (const std::exception&) {
+					throw std::runtime_error("Malformed tol on tether reference file line "
+					                         + std::to_string(line_number) + ": " + raw);
+				}
+				std::string extra;
+				if (ss >> extra)
+					throw std::runtime_error("Too many fields on tether reference file line "
+					                         + std::to_string(line_number)
+					                         + " (expected at most 4: 'x y z [tol]'): " + raw);
+			}
+			tether_reference_atom a;
+			a.pos = vec(x, y, z);
+			a.tol = tol;
+			refs.push_back(a);
+		}
+	}
+	if (refs.empty())
+		throw std::runtime_error("No reference atoms found in tether reference file: " + filename);
+	return refs;
+}
+
+// Attaches one position tether, with the same bounds check + provenance line as the CPU fork.
+void add_tether_to_model(model& m, int atom, double x, double y, double z, double k, double tol, int verbosity) {
+	if (atom < 0 || (sz)atom >= m.num_movable_atoms()) {
+		std::ostringstream msg;
+		msg << "Tether atom index " << atom << " is out of range (ligand has "
+		    << m.num_movable_atoms() << " movable atoms).";
+		throw std::runtime_error(msg.str());
+	}
+	tether_restraint t;
+	t.atom = (sz)atom;
+	t.ref = vec(x, y, z);
+	t.k = k;
+	t.tol = tol;
+	m.add_tether(t);
+	if (verbosity > 0) {
+		std::cout.setf(std::ios::fixed, std::ios::floatfield);
+		std::cout << "Tether added: atom " << atom
+		          << " tethered to reference (" << std::setprecision(3) << x << ", " << y << ", " << z << ")"
+		          << " with k=" << k << ", tol=" << tol << "\n";
+	}
+}
+
+// Resolves each reference COORDINATE to the nearest movable ligand atom.
+// The host model's movable-atom order is what main_procedure_cl.cpp copies into
+// m_cl, so these indices are directly valid device indices.
+void add_tethers_from_reference(model& m, const std::vector<tether_reference_atom>& refs,
+                                double k, double global_tol, int verbosity) {
+	sz n = m.num_movable_atoms();
+	if (n == 0)
+		throw std::runtime_error("Cannot resolve tether reference: model has no movable atoms.");
+
+	VINA_FOR_IN(r, refs) {
+		const vec& p = refs[r].pos;
+		// Nearest movable atom by INPUT coordinate; track second-nearest for ambiguity.
+		double best = std::numeric_limits<double>::max();
+		double second = std::numeric_limits<double>::max();
+		sz best_i = 0;
+		VINA_FOR(i, n) {
+			double dist = (m.movable_coords(i) - p).norm();
+			if (dist < best) { second = best; best = dist; best_i = i; }
+			else if (dist < second) { second = dist; }
+		}
+		if (best > 0.3) {
+			std::ostringstream msg;
+			msg.setf(std::ios::fixed, std::ios::floatfield);
+			msg << std::setprecision(3)
+			    << "Tether reference atom " << (r + 1) << " at (" << p[0] << ", " << p[1] << ", " << p[2]
+			    << ") has no movable ligand atom within 0.3 A (nearest is " << best << " A away).";
+			throw std::runtime_error(msg.str());
+		}
+		if (second - best < 0.5) {
+			std::ostringstream msg;
+			msg.setf(std::ios::fixed, std::ios::floatfield);
+			msg << std::setprecision(3)
+			    << "Tether reference atom " << (r + 1) << " at (" << p[0] << ", " << p[1] << ", " << p[2]
+			    << ") is ambiguous: nearest movable atom is " << best << " A away, second-nearest "
+			    << second << " A (within 0.5 A of each other).";
+			throw std::runtime_error(msg.str());
+		}
+		double tol = std::isnan(refs[r].tol) ? global_tol : refs[r].tol;
+		add_tether_to_model(m, (int)best_i, p[0], p[1], p[2], k, tol, verbosity);
+	}
+	if (verbosity > 0)
+		std::cout << "Tether reference resolved: " << refs.size() << " atom(s) tethered"
+		          << " (k=" << k << ", default tol=" << global_tol << ")\n";
+}
+
+// Provenance for the output pdbqt. Returns "" when nothing is tethered, so
+// untethered output stays byte-identical to stock.
+std::string tether_remarks(const model& m) {
+	if (!m.has_tethers())
+		return std::string();
+	const std::vector<tether_restraint>& ts = m.tethers();
+	std::ostringstream r;
+	r.setf(std::ios::fixed, std::ios::floatfield);
+	r << "REMARK TETHER k=" << std::setprecision(3) << ts[0].k
+	  << " tol=" << std::setprecision(3) << ts[0].tol
+	  << " natoms=" << ts.size() << "\n";
+	VINA_FOR_IN(i, ts) {
+		const tether_restraint& t = ts[i];
+		r << "REMARK TETHER atom " << t.atom
+		  << " ref " << std::setprecision(3) << t.ref[0] << " " << t.ref[1] << " " << t.ref[2]
+		  << " tol " << std::setprecision(3) << t.tol << "\n";
+	}
+	return r.str();
+}
+
+// Applies whichever tether source the user asked for to one parsed model.
+void apply_tethers(model& m, const std::string& tether_file, const std::string& tether_reference,
+                   double tether_k, double tether_tol, int verbosity) {
+	if (!tether_reference.empty()) {
+		std::vector<tether_reference_atom> refs = read_tether_reference_file(tether_reference);
+		if (refs.size() > MAX_NUM_OF_TETHERS) {
+			std::ostringstream msg;
+			msg << "Too many tether reference atoms (" << refs.size() << "); the GPU tether table holds at most "
+			    << MAX_NUM_OF_TETHERS << ".";
+			throw std::runtime_error(msg.str());
+		}
+		add_tethers_from_reference(m, refs, tether_k, tether_tol, verbosity);
+	} else if (!tether_file.empty()) {
+		std::vector<tether_restraint> ts = read_tether_file(tether_file, tether_k);
+		if (ts.size() > MAX_NUM_OF_TETHERS) {
+			std::ostringstream msg;
+			msg << "Too many tethers (" << ts.size() << "); the GPU tether table holds at most "
+			    << MAX_NUM_OF_TETHERS << ".";
+			throw std::runtime_error(msg.str());
+		}
+		VINA_FOR_IN(i, ts)
+			add_tether_to_model(m, (int)ts[i].atom, ts[i].ref[0], ts[i].ref[1], ts[i].ref[2],
+			                    ts[i].k, ts[i].tol, verbosity);
+	}
 }
 
 output_container remove_redundant(const output_container& in, fl min_rmsd) {
@@ -264,7 +520,9 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 			log << "  " << std::setw(9) << std::setprecision(3) << lb
 				<< "  " << std::setw(9) << std::setprecision(3) << ub; // FIXME need user-readable error messages in case of failures
 
-			remarks.push_back(vina_remark(out_cont[i].e, lb, ub));
+			// Prepend tether provenance (empty when nothing is tethered, so
+			// untethered output stays byte-identical to stock).
+			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub));
 			log.endl();
 		}
 		doing(verbosity, "Writing output", log);
@@ -413,7 +671,9 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 			log << "  " << std::setw(9) << std::setprecision(3) << lb
 				<< "  " << std::setw(9) << std::setprecision(3) << ub; // FIXME need user-readable error messages in case of failures
 
-			remarks.push_back(vina_remark(out_cont[i].e, lb, ub));
+			// Prepend tether provenance (empty when nothing is tethered, so
+			// untethered output stays byte-identical to stock).
+			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub));
 			log.endl();
 		}
 		std::cout << "Writing ligand " << name_tmp2 << " output...";
@@ -558,6 +818,17 @@ Thank you!\n";
 		fl weight_rot = 0.05846;
 		bool score_only = false, local_only = false, randomize_only = false, help = false, help_advanced = false, version = false; // FIXME
 
+		// tethering
+		double tether_k = 5.0;        // default force constant
+		double tether_tol = 0.5;      // default (global) tolerance (Angstrom)
+		std::string tether_file;      // multi-atom tether file; empty = not used
+		std::string tether_reference; // coordinate reference file (indices resolved internally); empty = not used
+
+		// --prepare_tether (non-docking scaffold-prep mode)
+		bool prepare_tether = false;
+		bool pt_strict = false;
+		std::string pt_ref, pt_analog, pt_scaffold_mol2, pt_scaffold_smarts, pt_out_ligand, pt_out_ref;
+
 		positional_options_description positional; // remains empty
 
 		options_description inputs("Input");
@@ -609,6 +880,24 @@ Thank you!\n";
 			("num_modes", value<int>(&num_modes)->default_value(9), "maximum number of binding modes to generate")
 			("energy_range", value<fl>(&energy_range)->default_value(3.0), "maximum energy difference between the best binding mode and the worst one displayed (kcal/mol)")
 			;
+		options_description tethering("Tethering (optional)");
+		tethering.add_options()
+			("tether_k", value<double>(&tether_k)->default_value(5.0), "tether force constant (kcal/mol/Angstrom^2)")
+			("tether_tol", value<double>(&tether_tol)->default_value(0.5), "tether tolerance radius (Angstrom); no penalty within this distance. Global default for --tether_reference atoms.")
+			("tether_file", value<std::string>(&tether_file), "file with multiple tethers, one per line: 'atom x y z tol' (# comments allowed). Uses --tether_k as the global force constant.")
+			("tether_reference", value<std::string>(&tether_reference), "scaffold reference by COORDINATE (no indices): a plain 'x y z [tol]' list or a .pdb/.pdbqt (ATOM/HETATM coords). Each atom is resolved to the nearest input ligand atom internally. Uses --tether_k and --tether_tol as defaults. Mutually exclusive with --tether_file.")
+			;
+		options_description prepare("Scaffold tether preparation (non-docking)");
+		prepare.add_options()
+			("prepare_tether", bool_switch(&prepare_tether), "run the non-docking prep: match a scaffold in a reference and an analog (mol2), rigidly align the analog onto the reference over the scaffold, and write an aligned analog plus a reference-coordinate file for --tether_reference. No receptor/box needed.")
+			("ref", value<std::string>(&pt_ref), "[--prepare_tether] reference ligand in its docked 3D pose (mol2)")
+			("analog", value<std::string>(&pt_analog), "[--prepare_tether] analog ligand to align, any 3D conformer (mol2)")
+			("scaffold_mol2", value<std::string>(&pt_scaffold_mol2), "[--prepare_tether] scaffold fragment as a mol2 (the query). Mutually exclusive with --scaffold_smarts.")
+			("scaffold_smarts", value<std::string>(&pt_scaffold_smarts), "[--prepare_tether] scaffold as a SMARTS string")
+			("out_ligand", value<std::string>(&pt_out_ligand), "[--prepare_tether] output path for the aligned analog (mol2)")
+			("out_ref", value<std::string>(&pt_out_ref), "[--prepare_tether] output path for the reference-coordinate file consumed by --tether_reference")
+			("scaffold_strict", bool_switch(&pt_strict), "[--prepare_tether] also require bond order/aromatic flag to match (default: element + connectivity)")
+			;
 		options_description config("Configuration file (optional)");
 		config.add_options()
 			("config", value<std::string>(&config_name), "the above options can be put here")
@@ -620,9 +909,9 @@ Thank you!\n";
 			("version", bool_switch(&version), "display program version")
 			;
 		options_description desc, desc_config, desc_simple;
-		desc.add(inputs).add(search_area).add(outputs).add(advanced).add(misc).add(config).add(info);
-		desc_config.add(inputs).add(search_area).add(outputs).add(advanced).add(misc);
-		desc_simple.add(inputs).add(search_area).add(outputs).add(misc).add(config).add(info);
+		desc.add(inputs).add(search_area).add(outputs).add(advanced).add(tethering).add(prepare).add(misc).add(config).add(info);
+		desc_config.add(inputs).add(search_area).add(outputs).add(advanced).add(tethering).add(prepare).add(misc);
+		desc_simple.add(inputs).add(search_area).add(outputs).add(tethering).add(prepare).add(misc).add(config).add(info);
 
 		variables_map vm;
 		try {
@@ -662,6 +951,27 @@ Thank you!\n";
 		if (version) {
 			std::cout << version_string << '\n';
 			return 0;
+		}
+
+		// --prepare_tether is a non-docking mode: no receptor, no box, no GPU.
+		// Dispatch before any of the docking-input validation below.
+		if (prepare_tether) {
+			prepare_tether_options pt;
+			pt.ref_file = pt_ref;
+			pt.analog_file = pt_analog;
+			pt.scaffold_mol2 = pt_scaffold_mol2;
+			pt.scaffold_smarts = pt_scaffold_smarts;
+			pt.out_ligand = pt_out_ligand;
+			pt.out_ref = pt_out_ref;
+			pt.strict_bonds = pt_strict;
+			return run_prepare_tether(pt);
+		}
+
+		// Coordinate-based scaffold tethering resolves indices internally; it cannot
+		// be combined with the hand-indexed --tether_file.
+		if (!tether_reference.empty() && !tether_file.empty()) {
+			std::cerr << "ERROR: --tether_reference and --tether_file are mutually exclusive.\n";
+			return 1;
 		}
 
 		bool search_box_needed = !score_only; // randomize_only and local_only still need the search space
@@ -832,6 +1142,10 @@ Thank you!\n";
 		for (int i = 0; i < ligand_names.size(); i++) {
 			try {
 				ms.push_back(parse_bundle(rigid_name_opt, flex_name_opt, ligand_names[i]));
+				// Attach tethers now that the ligand is parsed: coordinate references
+				// resolve against the INPUT pose, and the resulting movable-atom
+				// indices are copied straight into the device tether table.
+				apply_tethers(ms.back(), tether_file, tether_reference, tether_k, tether_tol, verbosity);
 				out_names_valid.push_back(out_names[i]);
 			}
 			catch (parse_error& e) {

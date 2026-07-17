@@ -532,6 +532,29 @@ float m_eval_deriv(						output_type_cl*		c,
 										epsilon_fl
 									);
 
+	// ---- TETHER: flat-bottom quadratic scaffold restraint ----
+	// Device mirror of the host eval_tether_deriv (lib/tether.cpp). Placed here, after the
+	// interacting-pairs accumulation and before POT_deriv reduces per-atom forces into
+	// conf-space, so the restraint steers both the MC search and the BFGS refinement.
+	// Sign convention matches the CPU exactly: minus_forces holds +dE/dx, so ADD the
+	// penalty gradient. num_tethers == 0 -> loop never runs -> stock behavior.
+	for (int ti = 0; ti < m->num_tethers; ti++) {
+		int idx = m->tether_atom[ti];
+		float ux = m->m_coords.coords[idx][0] - m->tether_ref[ti][0];
+		float uy = m->m_coords.coords[idx][1] - m->tether_ref[ti][1];
+		float uz = m->m_coords.coords[idx][2] - m->tether_ref[ti][2];
+		float d  = sqrt(ux * ux + uy * uy + uz * uz);
+		float tol = m->tether_tol[ti];
+		if (d > tol) {                       // inside tolerance: no penalty, no gradient
+			float excess = d - tol;
+			e += m->tether_k[ti] * excess * excess;
+			float scale = 2.0f * m->tether_k[ti] * excess / d; // d > tol >= 0 -> safe
+			m->minus_forces.coords[idx][0] += scale * ux;
+			m->minus_forces.coords[idx][1] += scale * uy;
+			m->minus_forces.coords[idx][2] += scale * uz;
+		}
+	}
+
 	POT_deriv(&m->minus_forces, &m->ligand.rigid, &m->m_coords, g);
 
 	return e;
