@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Minimal MSVC project for AutoDock-Vina-GPU-2.1 + scaffold tethering.
+  Upstream ships no .sln/.vcxproj (only a Linux Makefile), so this is ours.
+  It mirrors the Makefile's flags:
+      OPENCL_VERSION  -> OPENCL_3_0
+      GPU_PLATFORM    -> NVIDIA_PLATFORM
+      DOCKING_BOX_SIZE-> SMALL_BOX
+      make source     -> BUILD_KERNEL_FROM_SOURCE (compile the .cl kernels fresh)
+  WINDOWS is required by OpenCL/inc/commonMacros.h (it is a custom macro, NOT _WIN32);
+  without it that header pulls in <unistd.h>.
+  Dependencies come from vcpkg (x64-windows): OpenCL.lib + Boost 1.88 (vc143).
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7A1C0E42-9B3D-4F58-9C21-3D6E5A8B1C04}</ProjectGuid>
+    <RootNamespace>AutoDockVinaGPU21</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(ProjectDir)</OutDir>
+    <IntDir>$(ProjectDir)obj\</IntDir>
+    <TargetName>AutoDock-Vina-GPU-2-1</TargetName>
+    <VcpkgRoot>C:\Users\melcr\vcpkg\installed\x64-windows</VcpkgRoot>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <!-- ISO-8859 sources with Chinese comments: tell MSVC the source charset so it
+           does not choke, and emit UTF-8 executable strings. -->
+      <AdditionalOptions>/bigobj /source-charset:.1252 /execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(VcpkgRoot)\include;$(ProjectDir)lib;$(ProjectDir)OpenCL\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WINDOWS;NOMINMAX;WIN32_LEAN_AND_MEAN;NDEBUG;OPENCL_3_0;NVIDIA_PLATFORM;SMALL_BOX;BUILD_KERNEL_FROM_SOURCE;BOOST_TIMER_ENABLE_DEPRECATED;BOOST_ALL_NO_LIB;_CRT_SECURE_NO_WARNINGS;_SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4267;4244;4305;4996;4018;4661</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <!-- Vina-GPU leans on deep recursion + large frames (the Linux build needs
+           ulimit -s 8192); give the main thread a generous reserve. -->
+      <StackReserveSize>67108864</StackReserveSize>
+      <AdditionalLibraryDirectories>$(VcpkgRoot)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>OpenCL.lib;boost_program_options-vc143-mt-x64-1_88.lib;boost_system-vc143-mt-x64-1_88.lib;boost_filesystem-vc143-mt-x64-1_88.lib;boost_thread-vc143-mt-x64-1_88.lib;boost_chrono-vc143-mt-x64-1_88.lib;boost_atomic-vc143-mt-x64-1_88.lib;boost_serialization-vc143-mt-x64-1_88.lib;boost_timer-vc143-mt-x64-1_88.lib;boost_random-vc143-mt-x64-1_88.lib;boost_container-vc143-mt-x64-1_88.lib;boost_date_time-vc143-mt-x64-1_88.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="main\main.cpp" />
+    <ClCompile Include="lib\*.cpp" />
+    <ClCompile Include="OpenCL\src\wrapcl.cpp" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

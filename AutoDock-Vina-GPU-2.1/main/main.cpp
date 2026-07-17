@@ -28,7 +28,12 @@
 #include <boost/program_options.hpp>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/filesystem/exception.hpp>
-#include <boost/filesystem/convenience.hpp> // filesystem::basename
+#include <boost/version.hpp>
+#if BOOST_VERSION < 108700
+// filesystem::basename -- vestigial: nothing in this file calls it, and the header
+// was removed in Boost 1.87. Kept for older Boost so those builds stay unchanged.
+#include <boost/filesystem/convenience.hpp>
+#endif
 #include <boost/thread/thread.hpp> // hardware_concurrency // FIXME rm ?
 #include "parse_pdbqt.h"
 #include "parallel_mc.h"
