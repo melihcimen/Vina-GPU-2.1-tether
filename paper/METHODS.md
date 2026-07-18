@@ -129,6 +129,30 @@ To place Vina+tether next to the reference paper on its own terms:
 - **Pairing.** Our **tethered** arm ≈ their **seeded** protocols (both start from a
   reference-informed pose); our **untethered** arm ≈ their **direct/de-novo** protocols.
 
+## 4c. Statistical tests (M8)
+
+All tests reuse the M7 per-mode spyrmsd scores; no new docking. `scipy` + `statsmodels` in the
+Meeko env (`pip install statsmodels`). Seed for all bootstraps: 20260718; 10,000 resamples.
+
+- **Success-rate CIs (placement, n=35):** 95% **Wilson score** interval for the binomial
+  proportion (`statsmodels proportion_confint(method="wilson")`), cross-checked against a paired
+  10k-**bootstrap** percentile CI (they agree to ≤2 points). Two arms' CIs are read as
+  *overlap → indistinguishable*.
+- **Paired significance (placement):** **McNemar exact** test on the 2×2 discordant table of
+  (tethered recover-B) × (untethered recover-B) over the 35 systems, per depth. Reported as
+  b (tether-only wins), c (untether-only wins), and the exact binomial p over b+c. Effect size =
+  paired difference in success rate with a bootstrap 95% CI. McNemar is the correct test because
+  the two arms are the *same* systems (paired binary outcomes), not two independent samples.
+- **Variance (n=16):** per system, the std of the top-1 pose's RMSD-to-B across the 7 seeds, per
+  arm. Paired **Wilcoxon signed-rank** test (tethered std vs untethered std), two- and one-sided.
+  Effect = median-untethered-std / median-tethered-std with a bootstrap 95% CI on the ratio (paired
+  system resample). Note: for the 4-system "neither" subset the minimum attainable one-sided
+  Wilcoxon p is 0.0625, so a maximal effect there still cannot reach p<0.05 — significance comes
+  from the pooled 16 and the 12 discriminating systems.
+- **Power caveat:** n=35 (placement) and n=16×7 (variance) are small. The variance result is
+  significant and paired; the placement advantage is a non-significant directional trend. A formal
+  head-to-head with the paper's four tools requires their SI Section 4 per-complex success data.
+
 ## 5. Analysis scripts (in the job scratchpad, copied alongside)
 
 `m5_features.py` (predictor features) · `m5_separation.py` (rule search + neither split) ·

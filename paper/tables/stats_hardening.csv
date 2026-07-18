@@ -1,0 +1,9 @@
+"PLACEMENT (35 systems, seed 12345, spyrmsd, Eq.4)"
+depth,teth_rate,teth_95CI,untet_rate,untet_95CI,CI_verdict,McNemar_b/c,McNemar_exact_p,paired_diff_95CI,verdict
+top-1,29%,"[16,45]",23%,"[12,39]",overlap,4/2,0.688,"+6% [-9,20]","trend, ns"
+best-of-5,46%,"[30,62]",37%,"[23,54]",overlap,6/3,0.508,"+9% [-9,26]","trend, ns"
+best-of-9,49%,"[33,64]",40%,"[26,56]",overlap,6/3,0.508,"+9% [-9,26]","trend, ns"
+
+"VARIANCE (16 systems x 7 seeds, top-1 RMSD-to-B std)"
+median_teth_std_A,median_untet_std_A,ratio,ratio_95CI,Wilcoxon_W,two_sided_p,one_sided_p
+0.013,0.131,9.9x,"[3.0,27.7]",10,0.0013,0.00066
