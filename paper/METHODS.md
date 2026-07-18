@@ -103,6 +103,32 @@ obrms -f ref_h.mol2 pose_h.mol2            # last field = RMSD
    axis is the A–B *pose* RMSD (`AB_rmsd`). A pose can be scored against both A and B with the
    same atom graph.
 
+## 4b. Benchmark placement scoring (M7)
+
+To place Vina+tether next to the reference paper on its own terms:
+
+```bash
+# spyrmsd = the paper's RMSD tool (reuses the Meeko env's RDKit)
+~/meekoenv/bin/pip install spyrmsd            # 0.9.0
+```
+
+- **Parity first.** On 2r3f/3upi/5si4/7t2g, spyrmsd (in-place, `minimize=False`, symmetry) equals
+  obrms to **0.000 Å** for RMSD-to-A and -B. spyrmsd is then the reference for all placement numbers.
+- **Loader gotcha.** Convert poses to **SDF** (`obabel pose.pdbqt -O x.sdf -d`), *not* mol2:
+  obabel writes aromatic (`ar`) bonds in mol2 that trip RDKit's kekulizer on H-stripped docked
+  poses. SDF carries explicit Kekulé bonds. A residual ~4% of modes still fail RDKit sanitization
+  (over-valent N from geometric bond perception); for those the obrms value is used (identical to
+  spyrmsd where both run, so this does not bias the rates).
+- **Metric.** recover-B = their Eq. 4: `RMSD_to_B < 1.0 Å AND RMSD_to_B < RMSD_to_A / 2`.
+- **Best-of-N.** The paper scores success as *any* of N sampled poses meeting Eq. 4 (N = 5 selected,
+  or ~1000 all). We report **top-1**, **best-of-5** (matched to their small protocol), and
+  best-of-9 (our `--num_modes` default). Our ≤9 modes come from one Vina-GPU run (thread 8000
+  internally samples heavily, then clusters to ≤9 output modes) — analogous to their 5-pose batch.
+- **Sampling caveat.** We do not reproduce their 1000-pose protocol; our single-run best-of-5 is
+  therefore a *conservative* placement, not an inflated one.
+- **Pairing.** Our **tethered** arm ≈ their **seeded** protocols (both start from a
+  reference-informed pose); our **untethered** arm ≈ their **direct/de-novo** protocols.
+
 ## 5. Analysis scripts (in the job scratchpad, copied alongside)
 
 `m5_features.py` (predictor features) · `m5_separation.py` (rule search + neither split) ·
