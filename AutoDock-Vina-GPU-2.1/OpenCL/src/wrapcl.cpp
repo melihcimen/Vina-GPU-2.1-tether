@@ -356,6 +356,11 @@ void SetupBuildProgramWithSource(cl_program program_cl, cl_program program_head,
 #ifdef SMALL_BOX
     std::string option = " -Werror -cl-single-precision-constant -cl-unsafe-math-optimizations -DSMALL_BOX -cl-mad-enable -cl-std=";
 #endif
+#ifdef MEDIUM_BOX
+    // Custom intermediate box (see kernel2.h): pass -DMEDIUM_BOX to the kernel compiler
+    // so the device-side kernel2.h selects the same grid/relation sizes as the host.
+    std::string option = " -Werror -cl-single-precision-constant -cl-unsafe-math-optimizations -DMEDIUM_BOX -cl-mad-enable -cl-std=";
+#endif
 #ifdef OPENCL_1_2
     option += std::string("CL1.2");
     printf("\nOpenCL version: 1.2\n");fflush(stdout);

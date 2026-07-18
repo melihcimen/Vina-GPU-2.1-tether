@@ -43,6 +43,10 @@
     <IntDir>$(ProjectDir)obj\</IntDir>
     <TargetName>AutoDock-Vina-GPU-2-1</TargetName>
     <VcpkgRoot>C:\Users\melcr\vcpkg\installed\x64-windows</VcpkgRoot>
+    <!-- Docking-box grid size (mirrors the Makefile's DOCKING_BOX_SIZE). SMALL_BOX
+         (<=30 A, 128^3 grid) is the default; override for bigger boxes with
+         MSBuild -p:BoxSize=LARGE_BOX (<=70 A, 300^3 grid). -->
+    <BoxSize Condition="'$(BoxSize)'==''">SMALL_BOX</BoxSize>
   </PropertyGroup>
 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -58,7 +62,7 @@
            does not choke, and emit UTF-8 executable strings. -->
       <AdditionalOptions>/bigobj /source-charset:.1252 /execution-charset:utf-8 %(AdditionalOptions)</AdditionalOptions>
       <AdditionalIncludeDirectories>$(VcpkgRoot)\include;$(ProjectDir)lib;$(ProjectDir)OpenCL\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WINDOWS;NOMINMAX;WIN32_LEAN_AND_MEAN;NDEBUG;OPENCL_3_0;NVIDIA_PLATFORM;SMALL_BOX;BUILD_KERNEL_FROM_SOURCE;BOOST_TIMER_ENABLE_DEPRECATED;BOOST_ALL_NO_LIB;_CRT_SECURE_NO_WARNINGS;_SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WINDOWS;NOMINMAX;WIN32_LEAN_AND_MEAN;NDEBUG;OPENCL_3_0;NVIDIA_PLATFORM;$(BoxSize);BUILD_KERNEL_FROM_SOURCE;BOOST_TIMER_ENABLE_DEPRECATED;BOOST_ALL_NO_LIB;_CRT_SECURE_NO_WARNINGS;_SILENCE_EXPERIMENTAL_FILESYSTEM_DEPRECATION_WARNING;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <DisableSpecificWarnings>4267;4244;4305;4996;4018;4661</DisableSpecificWarnings>
     </ClCompile>
     <Link>

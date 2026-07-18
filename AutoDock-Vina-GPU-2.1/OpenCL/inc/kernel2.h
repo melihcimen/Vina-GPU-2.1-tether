@@ -38,6 +38,22 @@
 	#define MAX_NUM_OF_GRID_MK 128
 	#define MAX_NUM_OF_ATOM_RELATION_COUNT 1024
 #endif
+
+#ifdef MEDIUM_BOX
+	// docking box up to ~48 A. Added for the ssBind sweep: many ligand-extent+20 boxes
+	// land at 30-37 A, which overflows SMALL_BOX's szv-cell relation table (1024) with
+	// "Relation too large", while stock LARGE_BOX cannot be used on this machine at all --
+	// its grids_cl (17 x 300^3 x 8 floats ~= 14.7 GB) and relation[38000][38000] (~5.8 GB)
+	// each exceed MSVC's 2 GB per-array limit AND the 6 GB VRAM of the RTX 4050.
+	// The energy grid at 128 covers ~48 A (Vina granularity ~0.375 A), so only the
+	// relation (szv-cell) count needs to grow. relation[8000][8000] is a single 256 MB
+	// host/device allocation -- fits comfortably. Grid stays 128 => grids_cl unchanged
+	// from SMALL_BOX (~1.14 GB), so this is the minimal change that clears the overflow.
+	#define MAX_NUM_OF_GRID_MI 128
+	#define MAX_NUM_OF_GRID_MJ 128
+	#define MAX_NUM_OF_GRID_MK 128
+	#define MAX_NUM_OF_ATOM_RELATION_COUNT 8000
+#endif
 //#define GRID_MI 65//55
 //#define GRID_MJ 71//55
 //#define GRID_MK 61//81
