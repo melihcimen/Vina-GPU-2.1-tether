@@ -32,10 +32,11 @@
 #include "igrid.h"
 #include "grid_dim.h"
 #include "tether.h"
+#include "dihedral_tether.h"
 
 
 /*
-*ÉùÃ÷Ò»¸ö½á¹¹ÌåÀàĞÍinteracting_pair£¬Êı¾İ³ÉÔ±°üÀ¨unsigned intÀàĞÍµÄtype_pair_index£¬a£¬b
+*ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½interacting_pairï¿½ï¿½ï¿½ï¿½ï¿½İ³ï¿½Ô±ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½Íµï¿½type_pair_indexï¿½ï¿½aï¿½ï¿½b
 */
 
 struct interacting_pair {
@@ -43,27 +44,27 @@ struct interacting_pair {
 	sz a;
 	sz b;
 	interacting_pair(sz type_pair_index_, sz a_, sz b_) : type_pair_index(type_pair_index_), a(a_), b(b_) {}
-	//¹¹Ôìº¯Êı£¬µ±´´½¨½á¹¹Ìå¶ÔÓ¦¶ÔÏóÊ±£¬²ÎÊıÁĞ±í´«ÈëÈı¸öunsigned intÀàĞÍÊıÊ±£¬°´Ë³Ğò·Ö±ğ³õÊ¼»¯type_pair_index£¬a£¬b
+	//ï¿½ï¿½ï¿½ìº¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½ï¿½Ó¦ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ë³ï¿½ï¿½Ö±ï¿½ï¿½Ê¼ï¿½ï¿½type_pair_indexï¿½ï¿½aï¿½ï¿½b
 };
 
 typedef std::vector<interacting_pair> interacting_pairs;
-//¸øinteracting_pairÀàĞÍÈİÆ÷È¡±ğÃûinteracting_pairs
+//ï¿½ï¿½interacting_pairï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½interacting_pairs
 
 
-//¶¨ÒåÒ»¸ö½á¹¹ÌåÃüÃûÎªparsed_line£¬Æä¿ÉÓÚÒ»¸öµ¥ÔªÄÚ´æ´¢Á½¸öÏàÒì¶ÔÏó£¬·Ö±ğÊÇstringÀà
-//ºÍunsigned intÀàĞÍµÄoptionalÀà£¨ËüºÜÏñÒ»¸ö½öÄÜ´æ·ÅÒ»¸öÔªËØµÄÈİÆ÷£¬ËüÊµÏÖÁË"Î´³õÊ¼»¯"µÄ¸ÅÄî£º
-//Èç¹ûÔªËØÎ´³õÊ¼»¯£¬ÄÇÃ´ÈİÆ÷¾ÍÊÇ¿ÕµÄ£¬·ñÔò£¬ÈİÆ÷ÄÚ¾ÍÊÇÓĞĞ§µÄ£¬ÒÑ¾­³õÊ¼»¯µÄÖµ¡££©
+//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îªparsed_lineï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ôªï¿½Ú´æ´¢ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ó£¬·Ö±ï¿½ï¿½ï¿½stringï¿½ï¿½
+//ï¿½ï¿½unsigned intï¿½ï¿½ï¿½Íµï¿½optionalï¿½à£¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½Ü´ï¿½ï¿½Ò»ï¿½ï¿½Ôªï¿½Øµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Êµï¿½ï¿½ï¿½ï¿½"Î´ï¿½ï¿½Ê¼ï¿½ï¿½"ï¿½Ä¸ï¿½ï¿½î£º
+//ï¿½ï¿½ï¿½Ôªï¿½ï¿½Î´ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç¿ÕµÄ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ú¾ï¿½ï¿½ï¿½ï¿½ï¿½Ğ§ï¿½Ä£ï¿½ï¿½Ñ¾ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½
 
 typedef std::pair<std::string, boost::optional<sz> > parsed_line;
 
 
 typedef std::vector<parsed_line> context;
-//¸øparsed_lineÀàĞÍÈİÆ÷È¡±ğÃûcontext
+//ï¿½ï¿½parsed_lineï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½context
 
-/*ligandÀà,¼Ì³Ğflexible_body, atom_range
-*³ÉÔ±°üÀ¨unsignedÀàĞÍdegrees_of_freedom£¬interacting_pairsÈİÆ÷pairs£¬contextÈİÆ÷cont
-*¹¹Ôìº¯Êıresidue´«ÈëÒ»¸öflexible_body¶ÔÏóÒıÓÃf³õÊ¼»¯flexible_body£¬ºÍÒ»¸öunsignedÊıdegrees_of_freedom£¬¸ø»ùÀàatom_range´«Èë²ÎÊı0£¬0
-*ÉùÃ÷Ò»¸öº¯Êıset_range()
+/*ligandï¿½ï¿½,ï¿½Ì³ï¿½flexible_body, atom_range
+*ï¿½ï¿½Ô±ï¿½ï¿½ï¿½ï¿½unsignedï¿½ï¿½ï¿½ï¿½degrees_of_freedomï¿½ï¿½interacting_pairsï¿½ï¿½ï¿½ï¿½pairsï¿½ï¿½contextï¿½ï¿½ï¿½ï¿½cont
+*ï¿½ï¿½ï¿½ìº¯ï¿½ï¿½residueï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½flexible_bodyï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½fï¿½ï¿½Ê¼ï¿½ï¿½flexible_bodyï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsignedï¿½ï¿½degrees_of_freedomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_rangeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½0ï¿½ï¿½0
+*ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½set_range()
 */
 struct ligand : public flexible_body, atom_range {
 	unsigned degrees_of_freedom; // can be different from the apparent number of rotatable bonds, because of the disabled torsions
@@ -75,38 +76,38 @@ struct ligand : public flexible_body, atom_range {
 
 
 
-/*residueÀà,¼Ì³Ğmain_branch
-*¹¹Ôìº¯Êıresidue´«ÈëÒ»¸ömain_branch¶ÔÏóÒıÓÃm³õÊ¼»¯main_branch
+/*residueï¿½ï¿½,ï¿½Ì³ï¿½main_branch
+*ï¿½ï¿½ï¿½ìº¯ï¿½ï¿½residueï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½main_branchï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½mï¿½ï¿½Ê¼ï¿½ï¿½main_branch
 */
 struct residue : public main_branch {
 	residue(const main_branch& m) : main_branch(m) {}
 };
 
 enum distance_type {DISTANCE_FIXED, DISTANCE_ROTOR, DISTANCE_VARIABLE};
-//¶¨ÒåÃ¶¾ÙÀàĞÍdistance_type£¬Ã¶¾Ù³ÉÔ±°üÀ¨DISTANCE_FIXED, DISTANCE_ROTOR, DISTANCE_VARIABLEÈı¸ö×ÖÃæÖµ³£Á¿
+//ï¿½ï¿½ï¿½ï¿½Ã¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_typeï¿½ï¿½Ã¶ï¿½Ù³ï¿½Ô±ï¿½ï¿½ï¿½ï¿½DISTANCE_FIXED, DISTANCE_ROTOR, DISTANCE_VARIABLEï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½
 
-//ÓÃdistance_typeÊµÀı»¯strictly_triangular_matrixÀàÄ£°å£¬²¢È¡±ğÃûÎªdistance_type_matrix
+//ï¿½ï¿½distance_typeÊµï¿½ï¿½ï¿½ï¿½strictly_triangular_matrixï¿½ï¿½Ä£ï¿½å£¬ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½Îªdistance_type_matrix
 typedef strictly_triangular_matrix<distance_type> distance_type_matrix;
 
-struct non_cache;                 // ÏòÇ°ÉùÃ÷½á¹¹Ìånon_cache
-struct naive_non_cache;           // ÏòÇ°ÉùÃ÷½á¹¹Ìånaive_non_cache
-struct cache;                     // ÏòÇ°ÉùÃ÷½á¹¹Ìåcache
-struct szv_grid;                  // ÏòÇ°ÉùÃ÷½á¹¹Ìåszv_grid
-struct terms;                     // ÏòÇ°ÉùÃ÷½á¹¹Ìåterms
-struct conf_independent_inputs;   // ÏòÇ°ÉùÃ÷½á¹¹Ìåconf_independent_inputs
-struct pdbqt_initializer;         // ÏòÇ°ÉùÃ÷½á¹¹Ìåpdbqt_initializer - only declared in parse_pdbqt.cpp
-struct model_test;                // ÏòÇ°ÉùÃ÷½á¹¹Ìåmodel_test
+struct non_cache;                 // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½non_cache
+struct naive_non_cache;           // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½naive_non_cache
+struct cache;                     // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½cache
+struct szv_grid;                  // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½szv_grid
+struct terms;                     // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½terms
+struct conf_independent_inputs;   // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½conf_independent_inputs
+struct pdbqt_initializer;         // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½pdbqt_initializer - only declared in parse_pdbqt.cpp
+struct model_test;                // ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½model_test
 
 
 
-//¶¨Òå½á¹¹Ìåmodel
+//ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½model
 
 struct model {
-    //¹«ÓĞ³ÉÔ±
-	//ÉùÃ÷appendº¯Êı£¬´«Èëmodel¶ÔÏóµÄÒıÓÃ
+    //ï¿½ï¿½ï¿½Ğ³ï¿½Ô±
+	//ï¿½ï¿½ï¿½ï¿½appendï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	void append(const model& m);
 
-	//¶¨Òåº¯Êıatom_typing_used£¬·µ»ØÒ»¸ötÀàĞÍµÄÊı¾İm_atom_typing_used
+	//ï¿½ï¿½ï¿½åº¯ï¿½ï¿½atom_typing_usedï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½tï¿½ï¿½ï¿½Íµï¿½ï¿½ï¿½ï¿½ï¿½m_atom_typing_used
 	atom_type::t atom_typing_used() const { return m_atom_typing_used; }
 
 	sz num_movable_atoms() const { return m_num_movable_atoms; } 
@@ -116,58 +117,63 @@ struct model {
 	bool has_tethers() const { return !m_tethers.empty(); }
 	const std::vector<tether_restraint>& tethers() const { return m_tethers; }
 	sz num_movable_atoms_for_tether() const { return m_num_movable_atoms; }
-	//¶¨ÒåÒ»¸ö·µ»Øunsigned intÀàĞÍÊı¾İµÄº¯Êınum_movable_atoms£¬·µ»ØË½ÓĞ³ÉÔ±m_num_movable_atoms
+	// ---- Dihedral (torsion-angle) tethers -- angular counterpart of the position tethers ----
+	void add_dihedral_tether(const dihedral_restraint& t) { m_dihedral_tethers.push_back(t); }
+	void clear_dihedral_tethers() { m_dihedral_tethers.clear(); }
+	bool has_dihedral_tethers() const { return !m_dihedral_tethers.empty(); }
+	const std::vector<dihedral_restraint>& dihedral_tethers() const { return m_dihedral_tethers; }
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İµÄºï¿½ï¿½ï¿½num_movable_atomsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô±m_num_movable_atoms
 	sz num_internal_pairs() const; 
-	//¶¨ÒåÒ»¸öº¯Êınum_other_pairs£¬·µ»Øother_pairsÈİÆ÷µÄ´óĞ¡£¨unsigned intÀàĞÍÊı¾İ£©
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½num_other_pairsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½other_pairsï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½Ğ¡ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ£ï¿½
 	sz num_other_pairs() const { return other_pairs.size(); }
-	//¶¨ÒåÒ»¸öº¯Êınum_other_pairs£¬·µ»ØligandsÈİÆ÷µÄ´óĞ¡£¨unsigned intÀàĞÍÊı¾İ£©
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½num_other_pairsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligandsï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½Ğ¡ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ£ï¿½
 	sz num_ligands() const { return ligands.size(); }
-	//¶¨ÒåÒ»¸öº¯Êınum_flex£¬·µ»ØflexÈİÆ÷µÄ´óĞ¡£¨unsigned intÀàĞÍÊı¾İ£©
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½num_flexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½flexï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½Ğ¡ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ£ï¿½
 	sz num_flex() const { return flex.size(); }
 
-	//¶¨ÒåÒ»¸öº¯Êıligand_degrees_of_freedom£¬´«ÈëÒ»¸öunsigned intÀàĞÍÊı¾İligand_number£¬·µ»ØligandsÈİÆ÷µÚligand_number¸öÔªËØµÄ³ÉÔ±degrees_of_freedom£¨unsigned intÀàĞÍ£©
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_degrees_of_freedomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_numberï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligandsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_numberï¿½ï¿½Ôªï¿½ØµÄ³ï¿½Ô±degrees_of_freedomï¿½ï¿½unsigned intï¿½ï¿½ï¿½Í£ï¿½
 	sz ligand_degrees_of_freedom(sz ligand_number) const { return ligands[ligand_number].degrees_of_freedom; }
-	//ÉùÃ÷Ò»¸öº¯Êıligand_longest_branch£¬´«ÈëÒ»¸öunsigned intÀàĞÍÊı¾İligand_number£¬Êä³öÒ»¸öunsigned intÀàĞÍ·µ»ØÖµ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_longest_branchï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_numberï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½Í·ï¿½ï¿½ï¿½Öµ
 	sz ligand_longest_branch(sz ligand_number) const;
-	//ÉùÃ÷Ò»¸öº¯Êıligand_length£¬´«ÈëÒ»¸öunsigned intÀàĞÍÊı¾İligand_number£¬Êä³öÒ»¸öunsigned intÀàĞÍ·µ»ØÖµ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_lengthï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligand_numberï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½Í·ï¿½ï¿½ï¿½Öµ
 	sz ligand_length(sz ligand_number) const;
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıget_movable_atom_types£¬´«ÈëÒ»¸ötÀàĞÍÊı¾İatom_typing_used_£¬·µ»ØÒ»¸öunsigned intÈİÆ÷
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_movable_atom_typesï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½tï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_typing_used_ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½
 	szv get_movable_atom_types(atom_type::t atom_typing_used_) const;
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıget_size£¬·µ»ØÒ»¸öconf_sizeÀà
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_sizeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½conf_sizeï¿½ï¿½
 	conf_size get_size() const;
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıget_initial_conf£¬·µ»ØÒ»¸öconfÀà
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_initial_confï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½confï¿½ï¿½
 	conf get_initial_conf() const; // torsions = 0, orientations = identity, ligand positions = current
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êımovable_atoms_box£¬ÊäÈëdoubleÀàĞÍadd_to_each_dimension£¬granularity£¬ÆäÖĞgranularityÄ¬ÈÏÎª0.375£¬·µ»ØÒ»¸ögrid_dimsÀà
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½movable_atoms_boxï¿½ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½add_to_each_dimensionï¿½ï¿½granularityï¿½ï¿½ï¿½ï¿½ï¿½ï¿½granularityÄ¬ï¿½ï¿½Îª0.375ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½grid_dimsï¿½ï¿½
 	grid_dims movable_atoms_box(fl add_to_each_dimension, fl granularity = 0.375) const;
 
 
 	/*
-	* º¯Êı£ºwrite_flex£¬³£Á¿º¯Êı
-	* input£ºpathÀà¶ÔÏó³£Á¿ÒıÓÃname£¬stringÀàĞÍ³£Á¿ÒıÓÃremark
-	* output: ÎŞ
-	* function£ºµ÷ÓÃwrite_contextº¯Êı£¬´«Èëmodel³ÉÔ±flex_context£¬nameºÍremark
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_flexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½pathï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½nameï¿½ï¿½stringï¿½ï¿½ï¿½Í³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½remark
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±flex_contextï¿½ï¿½nameï¿½ï¿½remark
 	*/
 	void write_flex  (                  const path& name, const std::string& remark) const { write_context(flex_context, name, remark); }
 	
 	/*
-	* º¯Êı£ºwrite_ligand£¬³£Á¿º¯Êı
-	* input£ºunsigned intÀàĞÍligand_number£¬pathÀà¶ÔÏó³£Á¿ÒıÓÃname£¬stringÀàĞÍ³£Á¿ÒıÓÃremark
-	* output: ÎŞ
-	* function£º¼ì²éligand_numberÊÇ·ñĞ¡ÓÚmodel³ÉÔ±ligandsµÄ´óĞ¡£¬ÊÇÔòµ÷ÓÃwrite_contextº¯Êı£¬´«Èëmodel³ÉÔ±ligandsµÄligand_number¸öÔªËØ³ÉÔ±cont£¬nameºÍremark£¬·ñÔò±¨´í£¬ÖÕÖ¹³ÌĞòµÄÖ´ĞĞ
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_ligandï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ligand_numberï¿½ï¿½pathï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½nameï¿½ï¿½stringï¿½ï¿½ï¿½Í³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½remark
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½ï¿½ï¿½ï¿½ligand_numberï¿½Ç·ï¿½Ğ¡ï¿½ï¿½modelï¿½ï¿½Ô±ligandsï¿½Ä´ï¿½Ğ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±ligandsï¿½ï¿½ligand_numberï¿½ï¿½Ôªï¿½Ø³ï¿½Ô±contï¿½ï¿½nameï¿½ï¿½remarkï¿½ï¿½ï¿½ï¿½ï¿½ò±¨´ï¿½ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½
 	*/
 	void write_ligand(sz ligand_number, const path& name, const std::string& remark) const { VINA_CHECK(ligand_number < ligands.size()); write_context(ligands[ligand_number].cont, name, remark); }
 	
 	
 	
 	/*
-	* º¯Êı£ºwrite_structure£¬³£Á¿º¯Êı
-	* input£ºÎÄ¼şÊä³öÁ÷ofileÀàout
-	* output: ÎŞ
-	* function£º1.±éÀúligandsÈİÆ÷ÔªËØ£¬·Ö±ğµ÷ÓÃwrite_contextº¯Êı£¬´«ÈëligandsÈİÆ÷µÚi¸öÔªËØµÄ³ÉÔ±contÈİÆ÷ºÍout
-	* 2.ÅĞ¶ÏflexÈİÆ÷´óĞ¡ÊÇ·ñ´óÓÚ0£¬ÊÇÔòµ÷ÓÃwrite_contextº¯Êı£¬´«Èëflex_contextÈİÆ÷ºÍout
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_structureï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ofileï¿½ï¿½out
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½1.ï¿½ï¿½ï¿½ï¿½ligandsï¿½ï¿½ï¿½ï¿½Ôªï¿½Ø£ï¿½ï¿½Ö±ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligandsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½ØµÄ³ï¿½Ô±contï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out
+	* 2.ï¿½Ğ¶ï¿½flexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¡ï¿½Ç·ï¿½ï¿½ï¿½ï¿½0ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½flex_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out
 	*/
 	void write_structure(ofile& out) const {
 		VINA_FOR_IN(i, ligands)
@@ -177,11 +183,11 @@ struct model {
 	}
 
 	/*
-	* º¯Êı£ºÖØÔØwrite_structure£¬³£Á¿º¯Êı
-	* input£ºÎÄ¼şÊä³öÁ÷ofileÀàout£¬stringÀàremark
-	* output: ÎŞ
-	* function£º1.ÏòÎÄ¼şÊä³öÁ÷Êä³öremark
-	* 2.µ÷ÓÃÔ­write_structureº¯Êı£¬´«ÈëÎÄ¼şÊä³öÁ÷out
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_structureï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ofileï¿½ï¿½outï¿½ï¿½stringï¿½ï¿½remark
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½1.ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½remark
+	* 2.ï¿½ï¿½ï¿½ï¿½Ô­write_structureï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out
 	*/
 	void write_structure(ofile& out, const std::string& remark) const {
 		out << remark;
@@ -189,21 +195,21 @@ struct model {
 	}
 
 	/*
-	* º¯Êı£ºÖØÔØwrite_structure£¬³£Á¿º¯Êı
-	* input£ºpathÀà¶ÔÏóÒıÓÃname
-	* output: ÎŞ
-	* function£º1.Í¨¹ıpathÀà´´½¨ÎÄ¼şÊä³öÁ÷out
-	* 2.µ÷ÓÃÔ­write_structureº¯Êı£¬´«ÈëÎÄ¼şÊä³öÁ÷out
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_structureï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½pathï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½name
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½1.Í¨ï¿½ï¿½pathï¿½à´´ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out
+	* 2.ï¿½ï¿½ï¿½ï¿½Ô­write_structureï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out
 	*/
 	void write_structure(const path& name) const { ofile out(name); write_structure(out); }
 
 	/*
-	* º¯Êı£ºwrite_model£¬³£Á¿º¯Êı
-	* input£ºÎÄ¼şÊä³öÁ÷ofileÀàout£¬unsigned intÊımodel_number£¬stringÀàremark
-	* output: ÎŞ
-	* function£ºÏòÎÄ¼şÊä³öÁ÷Êä³ö×Ö·û´®£ºMODEL model_number£¨»»ĞĞ£©
-	* 2.µ÷ÓÃwrite_structureÖØÔØ°æ±¾º¯Êı£¬´«ÈëÎÄ¼şÊä³öÁ÷outºÍremark
-	* 3.ÏòÎÄ¼şÊä³öÁ÷Êä³ö×Ö·û´®£ºENDMDL£¨»»ĞĞ£©
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_modelï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ofileï¿½ï¿½outï¿½ï¿½unsigned intï¿½ï¿½model_numberï¿½ï¿½stringï¿½ï¿½remark
+	* output: ï¿½ï¿½
+	* functionï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ï¿½ï¿½ï¿½ï¿½MODEL model_numberï¿½ï¿½ï¿½ï¿½ï¿½Ğ£ï¿½
+	* 2.ï¿½ï¿½ï¿½ï¿½write_structureï¿½ï¿½ï¿½Ø°æ±¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½outï¿½ï¿½remark
+	* 3.ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ï¿½ï¿½ï¿½ï¿½ENDMDLï¿½ï¿½ï¿½ï¿½ï¿½Ğ£ï¿½
 	*/
 	void write_model(ofile& out, sz model_number, const std::string& remark) const {
 		out << "MODEL " << model_number << '\n';
@@ -211,83 +217,83 @@ struct model {
 		out << "ENDMDL\n";
 	}
 
-	//ÉùÃ÷º¯Êıseti£¬ÊäÈëÒ»¸öconfÀàÒıÓÃ£¬ÎŞ·µ»ØÖµ
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½setiï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½confï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½Öµ
 	void seti(const conf& c);
-	//ÉùÃ÷º¯Êısete£¬ÊäÈëÒ»¸öconfÀàÒıÓÃ£¬ÎŞ·µ»ØÖµ
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½seteï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½confï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½Öµ
 	void sete(const conf& c);
-	//ÉùÃ÷º¯Êıset£¬ÊäÈëÒ»¸öconfÀàÒıÓÃ£¬ÎŞ·µ»ØÖµ
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½setï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½confï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½Öµ
 	void set (const conf& c);
 
-	//ÉùÃ÷³£Á¿º¯Êı gyration_radius£¬ÊäÈëÒ»¸öunsigned intÊıligand_number£¬·µ»ØdoubleÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ gyration_radiusï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ligand_numberï¿½ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½
 	fl gyration_radius(sz ligand_number) const; // uses coords
 
 	/*
-	* º¯Êı£ºmovable_atom£¬³£Á¿º¯Êı
-	* input£ºunsigned intÊıi
-	* output: atom_baseÀàÒıÓÃ
-	* function£ºÅĞ¶ÏiµÄÊÇ·ñĞ¡ÓÚm_num_movable_atoms£¬ÊÇÔò·µ»ØatomsÈİÆ÷µÚi¸öÔªËØ£¬·ñÔò±¨´í£¬ÖÕÖ¹³ÌĞòµÄÖ´ĞĞ
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½movable_atomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½unsigned intï¿½ï¿½i
+	* output: atom_baseï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* functionï¿½ï¿½ï¿½Ğ¶ï¿½iï¿½ï¿½ï¿½Ç·ï¿½Ğ¡ï¿½ï¿½m_num_movable_atomsï¿½ï¿½ï¿½ï¿½ï¿½ò·µ»ï¿½atomsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½Ø£ï¿½ï¿½ï¿½ï¿½ò±¨´ï¿½ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½
 	*/
 	const atom_base& movable_atom  (sz i) const { assert(i < m_num_movable_atoms); return  atoms[i]; }
 
 	/*
-	* º¯Êı£ºmovable_coords£¬³£Á¿º¯Êı
-	* input£ºunsigned intÊıi
-	* output: ³¤¶ÈÎª3µÄÊ¸Á¿vec
-	* function£ºÅĞ¶ÏiµÄÊÇ·ñĞ¡ÓÚm_num_movable_atoms£¬ÊÇÔò·µ»ØcoordsÈİÆ÷µÚi¸öÔªËØ£¬·ñÔò±¨´í£¬ÖÕÖ¹³ÌĞòµÄÖ´ĞĞ
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½movable_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½unsigned intï¿½ï¿½i
+	* output: ï¿½ï¿½ï¿½ï¿½Îª3ï¿½ï¿½Ê¸ï¿½ï¿½vec
+	* functionï¿½ï¿½ï¿½Ğ¶ï¿½iï¿½ï¿½ï¿½Ç·ï¿½Ğ¡ï¿½ï¿½m_num_movable_atomsï¿½ï¿½ï¿½ï¿½ï¿½ò·µ»ï¿½coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½Ø£ï¿½ï¿½ï¿½ï¿½ò±¨´ï¿½ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½
 	*/
 	const vec&       movable_coords(sz i) const { assert(i < m_num_movable_atoms); return coords[i]; }
 
 
-	//ÉùÃ÷³£Á¿º¯Êıatom_coords£¬ÊäÈëatom_indexÀà³£Á¿ÒıÓÃ£¬·µ»ØvecÊ¸Á¿³£Á¿ÒıÓÃ
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_indexï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	const vec& atom_coords(const atom_index& i) const;
 
-	//ÉùÃ÷³£Á¿º¯Êıdistance_sqr_between£¬ÊäÈëÁ½¸öatom_indexÀà³£Á¿ÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_sqr_betweenï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_indexï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl distance_sqr_between(const atom_index& a, const atom_index& b) const;
 
-	//ÉùÃ÷³£Á¿º¯Êıatom_exists_between£¬ÊäÈëdistance_type_matrixÀà³£Á¿ÒıÓÃ£¬Á½¸öatom_indexÀà³£Á¿ÒıÓÃ£¬unsigned intÀàĞÍÈİÆ÷³£Á¿ÒıÓÃ£¬·µ»ØÒ»¸ö²¼¶ûÖµ
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atom_exists_betweenï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_matrixï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½atom_indexï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµ
 	bool atom_exists_between(const distance_type_matrix& mobility, const atom_index& a, const atom_index& b, const szv& relevant_atoms) const; // there is an atom closer to both a and b then they are to each other and immobile relative to them
 
-	//ÉùÃ÷³£Á¿º¯Êıdistance_type_between£¬ÊäÈëdistance_type_matrixÀà³£Á¿ÒıÓÃ£¬Á½¸öatom_indexÀà³£Á¿ÒıÓÃ£¬·µ»ØÒ»¸öÃ¶¾ÙÀàĞÍdistance_type
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_betweenï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_matrixï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½atom_indexï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½Ã¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type
 	distance_type distance_type_between(const distance_type_matrix& mobility, const atom_index& i, const atom_index& j) const;
 
 	// clean up
-	//ÉùÃ÷³£Á¿º¯Êıevali£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½evaliï¿½ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl evali     (const precalculate& p,                  const vec& v                          ) const;
-	//ÉùÃ÷³£Á¿º¯Êıevale£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬igridÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½evaleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½igridï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl evale     (const precalculate& p, const igrid& ig, const vec& v                          ) const;
-	//ÉùÃ÷º¯Êıeval£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬igridÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬confÀà³£Á¿ÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½evalï¿½ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½igridï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½confï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl eval      (const precalculate& p, const igrid& ig, const vec& v, const conf& c           );
-	//ÉùÃ÷º¯Êıeval_deriv£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬igridÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬confÀà³£Á¿ÒıÓÃ£¬changeÀàÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½eval_derivï¿½ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½igridï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½confï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½changeï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl eval_deriv(const precalculate& p, const igrid& ig, const vec& v, const conf& c, change& g);
 
 
-	//ÉùÃ÷º¯Êıeval_intramolecular£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬confÀà³£Á¿ÒıÓÃ£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½eval_intramolecularï¿½ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½confï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl eval_intramolecular(                            const precalculate& p,                  const vec& v, const conf& c);
-	//ÉùÃ÷º¯Êıeval_adjusted£¬ÊäÈëscoring_functionÀà³£Á¿ÒıÓÃ£¬ÊäÈëprecalculateÀà³£Á¿ÒıÓÃ£¬igridÀà³£Á¿ÒıÓÃ£¬vecÊ¸Á¿³£Á¿ÒıÓÃ£¬confÀà³£Á¿ÒıÓÃ£¬doubleÀàĞÍÊı£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½eval_adjustedï¿½ï¿½ï¿½ï¿½ï¿½ï¿½scoring_functionï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½precalculateï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½igridï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½vecÊ¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½confï¿½à³£ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl eval_adjusted      (const scoring_function& sf, const precalculate& p, const igrid& ig, const vec& v, const conf& c, fl intramolecular_energy);
 
-	//ÉùÃ÷³£Á¿º¯Êırmsd_lower_bound£¬ÊäÈëmodelÀà¶ÔÏó£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½rmsd_lower_boundï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½ï¿½ï¿½ó£¬·ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl rmsd_lower_bound(const model& m) const; // uses coords
-	//ÉùÃ÷³£Á¿º¯Êırmsd_upper_bound£¬ÊäÈëmodelÀà¶ÔÏó£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½rmsd_upper_boundï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½ï¿½ï¿½ó£¬·ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl rmsd_upper_bound(const model& m) const; // uses coords
-	//ÉùÃ÷³£Á¿º¯Êırmsd_ligands_upper_bound£¬ÊäÈëmodelÀà¶ÔÏó£¬·µ»ØdoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½rmsd_ligands_upper_boundï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½ï¿½ï¿½ó£¬·ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl rmsd_ligands_upper_bound(const model& m) const; // uses coords
 
-	//ÉùÃ÷³£Á¿º¯Êıverify_bond_lengths£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½verify_bond_lengthsï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void verify_bond_lengths() const;
-	//ÉùÃ÷³£Á¿º¯Êıabout£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aboutï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void about() const;
 
 
 	/*
-	* º¯Êı£ºget_ligand_internal_coords£¬³£Á¿º¯Êı
-	* input£ºÎŞ
-	* output: vecÀàĞÍÈİÆ÷
-	* function£º1.ÅĞ¶Ïmodel³ÉÔ±ligandsÈİÆ÷µÄ´óĞ¡ÊÇ·ñµÈÓÚ1£¬ÊÇÔòÍùÏÂÖ´ĞĞ£¬·ñÔò±¨´í£¬ÖÕÖ¹³ÌĞòµÄÖ´ĞĞ
-	* 2.½¨Á¢Ò»¸öÁÙÊ±vecv¶ÔÏótmp
-	* 3.·µ»Ømodel³ÉÔ±ligandsÈİÆ÷ÖĞÆğÊ¼ÔªËØµÄÒıÓÃ,ÃüÃûlig
-	* 4.i´Ólig³ÉÔ±beginµÄ´óĞ¡±éÀúµ½lig³ÉÔ±beginµÄ´óĞ¡£¬ÒÀ´ÎÍùtmpÎ²²¿Ìí¼Ómodel³ÉÔ±internal_coordsÈİÆ÷µÚi¸öÔªËØ
-	* 5.·µ»Øtmp
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_ligand_internal_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½ï¿½
+	* output: vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* functionï¿½ï¿½1.ï¿½Ğ¶ï¿½modelï¿½ï¿½Ô±ligandsï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½Ğ¡ï¿½Ç·ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ò±¨´ï¿½ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½
+	* 2.ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ê±vecvï¿½ï¿½ï¿½ï¿½tmp
+	* 3.ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±ligandsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼Ôªï¿½Øµï¿½ï¿½ï¿½ï¿½ï¿½,ï¿½ï¿½ï¿½ï¿½lig
+	* 4.iï¿½ï¿½ligï¿½ï¿½Ô±beginï¿½Ä´ï¿½Ğ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligï¿½ï¿½Ô±beginï¿½Ä´ï¿½Ğ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tmpÎ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±internal_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½ï¿½
+	* 5.ï¿½ï¿½ï¿½ï¿½tmp
 	*/
 	vecv get_ligand_internal_coords() const { // FIXME rm
 		VINA_CHECK(ligands.size() == 1);
@@ -300,14 +306,14 @@ struct model {
 
 
 	/*
-	* º¯Êı£ºget_ligand_coords£¬³£Á¿º¯Êı
-	* input£ºÎŞ
-	* output: vecÀàĞÍÈİÆ÷
-	* function£º1.ÅĞ¶Ïmodel³ÉÔ±ligandsÈİÆ÷µÄ´óĞ¡ÊÇ·ñµÈÓÚ1£¬ÊÇÔòÍùÏÂÖ´ĞĞ£¬·ñÔò±¨´í£¬ÖÕÖ¹³ÌĞòµÄÖ´ĞĞ
-	* 2.½¨Á¢Ò»¸öÁÙÊ±vecv¶ÔÏótmp
-	* 3.·µ»Ømodel³ÉÔ±ligandsÈİÆ÷ÖĞÆğÊ¼ÔªËØµÄÒıÓÃ,ÃüÃûlig
-	* 4.i´Ólig³ÉÔ±beginµÄ´óĞ¡±éÀúµ½lig³ÉÔ±beginµÄ´óĞ¡£¬ÒÀ´ÎÍùtmpÎ²²¿Ìí¼Ómodel³ÉÔ±coordsÈİÆ÷µÚi¸öÔªËØ
-	* 5.·µ»Øtmp
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_ligand_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½ï¿½
+	* output: vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* functionï¿½ï¿½1.ï¿½Ğ¶ï¿½modelï¿½ï¿½Ô±ligandsï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½Ğ¡ï¿½Ç·ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½Ğ£ï¿½ï¿½ï¿½ï¿½ò±¨´ï¿½ï¿½ï¿½ï¿½ï¿½Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½Ö´ï¿½ï¿½
+	* 2.ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ê±vecvï¿½ï¿½ï¿½ï¿½tmp
+	* 3.ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±ligandsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼Ôªï¿½Øµï¿½ï¿½ï¿½ï¿½ï¿½,ï¿½ï¿½ï¿½ï¿½lig
+	* 4.iï¿½ï¿½ligï¿½ï¿½Ô±beginï¿½Ä´ï¿½Ğ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ligï¿½ï¿½Ô±beginï¿½Ä´ï¿½Ğ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tmpÎ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½ï¿½
+	* 5.ï¿½ï¿½ï¿½ï¿½tmp
 	*/
 	vecv get_ligand_coords() const { // FIXME rm
 		VINA_CHECK(ligands.size() == 1);
@@ -319,12 +325,12 @@ struct model {
 	}
 
 	/*
-	* º¯Êı£ºget_heavy_atom_movable_coords£¬³£Á¿º¯Êı
-	* input£ºÎŞ
-	* output: vecÀàĞÍÈİÆ÷
-	* function£º1.½¨Á¢Ò»¸öÁÙÊ±vecv¶ÔÏótmp
-	* 2.i´Ó0±éÀúµ½m_num_movable_atoms£¬ÒÀ´ÎÅĞ¶ÏatomsµÚi¸öÔªËØµÄ³ÉÔ±elÊÇ·ñµÈÓÚ0£¬ÊÇÔòÍùtmpÎ²²¿Ìí¼Ómodel³ÉÔ±coordsÈİÆ÷µÚi¸öÔªËØ
-	* 3.·µ»Øtmp
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_heavy_atom_movable_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½ï¿½ï¿½
+	* output: vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* functionï¿½ï¿½1.ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ê±vecvï¿½ï¿½ï¿½ï¿½tmp
+	* 2.iï¿½ï¿½0ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½m_num_movable_atomsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ğ¶ï¿½atomsï¿½ï¿½iï¿½ï¿½Ôªï¿½ØµÄ³ï¿½Ô±elï¿½Ç·ï¿½ï¿½ï¿½ï¿½0ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tmpÎ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½Ô±coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½Ôªï¿½ï¿½
+	* 3.ï¿½ï¿½ï¿½ï¿½tmp
 	*/
 	vecv get_heavy_atom_movable_coords() const { // FIXME mv
 		vecv tmp;
@@ -334,101 +340,101 @@ struct model {
 		return tmp;
 	}
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıcheck_internal_pairs£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½check_internal_pairsï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void check_internal_pairs() const;
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıprint_stuff£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½print_stuffï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void print_stuff() const; // FIXME rm
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıclash_penalty£¬·µ»ØdoubleÀàĞÍÊı¾İ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½clash_penaltyï¿½ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl clash_penalty() const;
 
-	//Ë½ÓĞ³ÉÔ±
+	//Ë½ï¿½Ğ³ï¿½Ô±
 private:
-	friend struct non_cache;              // ÉùÃ÷ÓÑÔª½á¹¹Ìånon_cache£¬                        ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ±                                           
-	friend struct naive_non_cache;		  // ÉùÃ÷ÓÑÔª½á¹¹Ìånaive_non_cache£¬                  ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 			
-	friend struct cache;				  // ÉùÃ÷ÓÑÔª½á¹¹Ìåcache£¬                            ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 					
-	friend struct szv_grid;				  // ÉùÃ÷ÓÑÔª½á¹¹Ìåszv_grid	£¬                        ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 			
-	friend struct terms;				  // ÉùÃ÷ÓÑÔª½á¹¹Ìåterms£¬                            ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 					
-	friend struct conf_independent_inputs;// ÉùÃ÷ÓÑÔª½á¹¹Ìåconf_independent_inputs£¬          ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 	
-	friend struct appender_info;		  // ÉùÃ÷ÓÑÔª½á¹¹Ìåappender_info£¬                    ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 			
-	friend struct pdbqt_initializer;	  // ÉùÃ÷ÓÑÔª½á¹¹Ìåpdbqt_initializer£¬                ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ±  - only declared in parse_pdbqt.cpp
-	friend struct model_test;			  // ÉùÃ÷ÓÑÔª½á¹¹Ìåmodel_test£¬                       ´Ë½á¹¹Ìå¿É·ÃÎÊ½á¹¹Ìåmodel()µÄË½ÓĞ³ÉÔ± 
+	friend struct non_cache;              // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½non_cacheï¿½ï¿½                        ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô±                                           
+	friend struct naive_non_cache;		  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½naive_non_cacheï¿½ï¿½                  ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 			
+	friend struct cache;				  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½cacheï¿½ï¿½                            ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 					
+	friend struct szv_grid;				  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½szv_grid	ï¿½ï¿½                        ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 			
+	friend struct terms;				  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½termsï¿½ï¿½                            ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 					
+	friend struct conf_independent_inputs;// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½conf_independent_inputsï¿½ï¿½          ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 	
+	friend struct appender_info;		  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½appender_infoï¿½ï¿½                    ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 			
+	friend struct pdbqt_initializer;	  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½pdbqt_initializerï¿½ï¿½                ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô±  - only declared in parse_pdbqt.cpp
+	friend struct model_test;			  // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ôªï¿½á¹¹ï¿½ï¿½model_testï¿½ï¿½                       ï¿½Ë½á¹¹ï¿½ï¿½É·ï¿½ï¿½Ê½á¹¹ï¿½ï¿½model()ï¿½ï¿½Ë½ï¿½Ğ³ï¿½Ô± 
 
-	//¹¹Ôìº¯Êımodel()£¬³õÊ¼»¯m_num_movable_atomsÎª0£¬m_atom_typing_usedÎªXS
+	//ï¿½ï¿½ï¿½ìº¯ï¿½ï¿½model()ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½m_num_movable_atomsÎª0ï¿½ï¿½m_atom_typing_usedÎªXS
 	model() : m_num_movable_atoms(0), m_atom_typing_used(atom_type::XS) {};
 
 
 	/*
-	* º¯Êı£ºget_atom£¬ÊÇ³£Á¿º¯Êı
-	* input£ºatom_indexÀàÒıÓÃi
-	* function£ºÅĞ¶ÏiµÄ³ÉÔ±in_gridÊÇ·ñÎªÕæ£¬ÊÇÔò·µ»Øgrid_atomsÈİÆ÷µÄµÚ£¨¶ÔÏóiµÄ³ÉÔ±iµÄÊıÖµ£©ÔªËØ³£Á¿ÒıÓÃ£¬·ñÔò·µ»ØatomsÈİÆ÷µÄµÚ£¨¶ÔÏóiµÄ³ÉÔ±iµÄÊıÖµ£©ÔªËØ³£Á¿ÒıÓÃ
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_atomï¿½ï¿½ï¿½Ç³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	* inputï¿½ï¿½atom_indexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½i
+	* functionï¿½ï¿½ï¿½Ğ¶ï¿½iï¿½Ä³ï¿½Ô±in_gridï¿½Ç·ï¿½Îªï¿½æ£¬ï¿½ï¿½ï¿½ò·µ»ï¿½grid_atomsï¿½ï¿½ï¿½ï¿½ï¿½ÄµÚ£ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½Ä³ï¿½Ô±iï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Ôªï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ò·µ»ï¿½atomsï¿½ï¿½ï¿½ï¿½ï¿½ÄµÚ£ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½Ä³ï¿½Ô±iï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Ôªï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	*/
 	const atom& get_atom(const atom_index& i) const { return (i.in_grid ? grid_atoms[i.i] : atoms[i.i]); }
 	/*
-	* º¯Êı£ºget_atom
-	* input£ºatom_indexÀàÒıÓÃi
-	* function£ºÅĞ¶ÏiµÄ³ÉÔ±in_gridÊÇ·ñÎªÕæ£¬ÊÇÔò·µ»Øgrid_atomsÈİÆ÷µÄµÚ£¨¶ÔÏóiµÄ³ÉÔ±iµÄÊıÖµ£©ÔªËØÒıÓÃ£¬·ñÔò·µ»ØatomsÈİÆ÷µÄµÚ£¨¶ÔÏóiµÄ³ÉÔ±iµÄÊıÖµ£©ÔªËØÒıÓÃ
+	* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½get_atom
+	* inputï¿½ï¿½atom_indexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½i
+	* functionï¿½ï¿½ï¿½Ğ¶ï¿½iï¿½Ä³ï¿½Ô±in_gridï¿½Ç·ï¿½Îªï¿½æ£¬ï¿½ï¿½ï¿½ò·µ»ï¿½grid_atomsï¿½ï¿½ï¿½ï¿½ï¿½ÄµÚ£ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½Ä³ï¿½Ô±iï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Ôªï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ò·µ»ï¿½atomsï¿½ï¿½ï¿½ï¿½ï¿½ÄµÚ£ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½Ä³ï¿½Ô±iï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½Ôªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	*/
 	      atom& get_atom(const atom_index& i)       { return (i.in_grid ? grid_atoms[i.i] : atoms[i.i]); }
 
 
-	//1.ÉùÃ÷Ò»¸ö³£Á¿º¯Êıwrite_context£¬ÊäÈëcontextÈİÆ÷¶ÔÏóºÍÒ»¸öÎÄ¼şÊä³öÁ÷£¬ÎŞ·µ»Ø
+	//1.ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void write_context(const context& c, ofile& out) const;
 	
 
 
-	/*2.ÖØÔØ³£Á¿º¯Êıwrite_context£¬ÊäÈëcontextÈİÆ÷¶ÔÏó¡¢Ò»¸öÎÄ¼şÊä³öÁ÷ºÍstringÀàremark£¬ÎŞ·µ»Ø
-	* function:ÏòÎÄ¼şÊä³öÁ÷Êä³öremark
+	/*2.ï¿½ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½stringï¿½ï¿½remarkï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
+	* function:ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½remark
 	*/
 	void write_context(const context& c, ofile& out, const std::string& remark) const {
 		out << remark;
 	}
 
-	/*3.ÖØÔØ³£Á¿º¯Êıwrite_context£¬ÊäÈëcontextÈİÆ÷¶ÔÏóºÍÒ»¸öÎÄ¼şpathÀà¶ÔÏó£¬ÎŞ·µ»Ø
-	* function:Í¨¹ıpathÀà´´½¨Ò»¸öÎÄ¼şÊä³öÁ÷out,ÔÙµ÷ÓÃwrite_contextº¯ÊıµÚ1¸ö°æ±¾
+	/*3.ï¿½ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½pathï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
+	* function:Í¨ï¿½ï¿½pathï¿½à´´ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out,ï¿½Ùµï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1ï¿½ï¿½ï¿½æ±¾
 	*/
 	void write_context(const context& c, const path& name) const {
 		ofile out(name);
 		write_context(c, out);
 	}
 
-	/*4.ÖØÔØ³£Á¿º¯Êıwrite_context£¬ÊäÈëcontextÈİÆ÷¶ÔÏó¡¢Ò»¸öÎÄ¼şpathÀà¶ÔÏóºÍstringÀàremark£¬ÎŞ·µ»Ø
-	* function:Í¨¹ıpathÀà´´½¨Ò»¸öÎÄ¼şÊä³öÁ÷out,ÔÙµ÷ÓÃwrite_contextº¯ÊıµÚ2¸ö°æ±¾
+	/*4.ï¿½ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½pathï¿½ï¿½ï¿½ï¿½ï¿½ï¿½stringï¿½ï¿½remarkï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
+	* function:Í¨ï¿½ï¿½pathï¿½à´´ï¿½ï¿½Ò»ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½out,ï¿½Ùµï¿½ï¿½ï¿½write_contextï¿½ï¿½ï¿½ï¿½ï¿½ï¿½2ï¿½ï¿½ï¿½æ±¾
 	*/
 	void write_context(const context& c, const path& name, const std::string& remark) const {
 		ofile out(name);
 		write_context(c, out, remark);
 	}
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êırmsd_lower_bound_asymmetric£¬ÊäÈëmodelÀàx,yÒıÓÃ£¬·µ»ØÒ»¸ödoubleÀàĞÍÊı
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½rmsd_lower_bound_asymmetricï¿½ï¿½ï¿½ï¿½ï¿½ï¿½modelï¿½ï¿½x,yï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	fl rmsd_lower_bound_asymmetric(const model& x, const model& y) const; // actually static
 	
 
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êısz_to_atom_index£¬ÊäÈëunsigned intÀàĞÍÊı¾İi£¬·µ»ØÒ»¸öatom_indexÀà
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½sz_to_atom_indexï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½iï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½atom_indexï¿½ï¿½
 	atom_index sz_to_atom_index(sz i) const; // grid_atoms, atoms
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıbonded_to_HD£¬ÊäÈëatomÀàÒıÓÃa£¬·µ»Ø²¼¶ûÖµ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½bonded_to_HDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aï¿½ï¿½ï¿½ï¿½ï¿½Ø²ï¿½ï¿½ï¿½Öµ
 	bool bonded_to_HD(const atom& a) const;
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıbonded_to_heteroatom£¬ÊäÈëatomÀàÒıÓÃa£¬·µ»Ø²¼¶ûÖµ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½bonded_to_heteroatomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½atomï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aï¿½ï¿½ï¿½ï¿½ï¿½Ø²ï¿½ï¿½ï¿½Öµ
 	bool bonded_to_heteroatom(const atom& a) const;
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıfind_ligand£¬ÊäÈëunsigned intÀàĞÍÊı¾İa£¬·µ»ØÒ»¸öunsigned intÀàĞÍÊı¾İ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½find_ligandï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	sz find_ligand(sz a) const;
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıbonded_to£¬ÊäÈëunsigned intÀàĞÍÊı¾İa£¬n£¬ºÍunsigned intÀàĞÍÈİÆ÷ÒıÓÃszv£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½bonded_toï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aï¿½ï¿½nï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½szvï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void bonded_to(sz a, sz n, szv& out) const;
-	//ÖØÔØ³£Á¿º¯Êıbonded_to£¬ÊäÈëunsigned intÀàĞÍÊı¾İa£¬n£¬·µ»Øunsigned intÀàĞÍÈİÆ÷
+	//ï¿½ï¿½ï¿½Ø³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½bonded_toï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½aï¿½ï¿½nï¿½ï¿½ï¿½ï¿½ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	szv bonded_to(sz a, sz n) const;
 
-	//ÉùÃ÷Ò»¸öº¯Êıassign_bonds£¬ÊäÈëdistance_type_matrixÀàÒıÓÃ£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½assign_bondsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_matrixï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void assign_bonds(const distance_type_matrix& mobility); // assign bonds based on relative mobility, distance and covalent length
-	//ÉùÃ÷Ò»¸öº¯Êıassign_types£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½assign_typesï¿½ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void assign_types();
-	//ÉùÃ÷Ò»¸öº¯Êıinitialize_pairs£¬ÊäÈëdistance_type_matrixÀàÒıÓÃ£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½initialize_pairsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_matrixï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void initialize_pairs(const distance_type_matrix& mobility);
-	//ÉùÃ÷Ò»¸öº¯Êıinitialize£¬ÊäÈëdistance_type_matrixÀàÒıÓÃ£¬ÎŞ·µ»Ø
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½initializeï¿½ï¿½ï¿½ï¿½ï¿½ï¿½distance_type_matrixï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½Ş·ï¿½ï¿½ï¿½
 	void initialize(const distance_type_matrix& mobility);
-	//ÉùÃ÷Ò»¸ö³£Á¿º¯Êıclash_penalty_aux£¬ÊäÈëinteracting_pairÀàÈİÆ÷ÒıÓÃ£¬·µ»ØdoubleÊı¾İ
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½clash_penalty_auxï¿½ï¿½ï¿½ï¿½ï¿½ï¿½interacting_pairï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½doubleï¿½ï¿½ï¿½ï¿½
 	fl clash_penalty_aux(const interacting_pairs& pairs) const;
 
-	vecv internal_coords; //ÉùÃ÷Ò»¸öÈİÆ÷internal_coords£¬ÈİÆ÷ÀïÃæ°üº¬Èô¸É½á¹¹Ìåvec£¨³¤¶ÈÎª3µÄÊ¸Á¿£©
+	vecv internal_coords; //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½internal_coordsï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É½á¹¹ï¿½ï¿½vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª3ï¿½ï¿½Ê¸ï¿½ï¿½ï¿½ï¿½
 	
 
 
@@ -437,21 +443,22 @@ private:
 	
 
 
-	vector_mutable<residue> flex; //ÉùÃ÷Ò»¸övector_mutableÈİÆ÷flex£¬ÆäÔªËØÎªresidueÀà
-	context flex_context;//ÉùÃ÷Ò»¸öparsed_lineÀàĞÍÈİÆ÷Êı¾İ
+	vector_mutable<residue> flex; //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½vector_mutableï¿½ï¿½ï¿½ï¿½flexï¿½ï¿½ï¿½ï¿½Ôªï¿½ï¿½Îªresidueï¿½ï¿½
+	context flex_context;//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½parsed_lineï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-	//ÉùÃ÷Ò»¸öinteracting_pairsÈİÆ÷other_pairs
+	//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½interacting_pairsï¿½ï¿½ï¿½ï¿½other_pairs
 	interacting_pairs other_pairs; // all except internal to one ligand: ligand-other ligands; ligand-flex/inflex; flex-flex/inflex
 
-	sz m_num_movable_atoms; //ÉùÃ÷Ò»¸öunsigned intÀàĞÍÊı¾İ
+	sz m_num_movable_atoms; //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½unsigned intï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	std::vector<tether_restraint> m_tethers; // scaffold position tethers
-	atom_type::t m_atom_typing_used;//ÉùÃ÷Ò»¸ötÀàĞÍÊı¾İ£¬tÊÇÃ¶¾ÙÀàĞÍ
+	std::vector<dihedral_restraint> m_dihedral_tethers; // dihedral (torsion-angle) tethers
+	atom_type::t m_atom_typing_used;//ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½tï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½İ£ï¿½tï¿½ï¿½Ã¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 public:
-		vector_mutable<ligand> ligands; //ÉùÃ÷Ò»¸övector_mutableÈİÆ÷ligands£¬ÆäÔªËØÎªligandÀà
+		vector_mutable<ligand> ligands; //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½vector_mutableï¿½ï¿½ï¿½ï¿½ligandsï¿½ï¿½ï¿½ï¿½Ôªï¿½ï¿½Îªligandï¿½ï¿½
 		atomv atoms; // movable, inflex
-		vecv coords;          //ÉùÃ÷Ò»¸öÈİÆ÷coords£¬         ÈİÆ÷ÀïÃæ°üº¬Èô¸É½á¹¹Ìåvec£¨³¤¶ÈÎª3µÄÊ¸Á¿£©
-		vecv minus_forces;    //ÉùÃ÷Ò»¸öÈİÆ÷minus_forces£¬   ÈİÆ÷ÀïÃæ°üº¬Èô¸É½á¹¹Ìåvec£¨³¤¶ÈÎª3µÄÊ¸Á¿£©	
-		atomv grid_atoms;//ÉùÃ÷ÈİÆ÷grid_atoms£¬atoms£¬ÔªËØ¾ùÎªatomÀà
+		vecv coords;          //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½coordsï¿½ï¿½         ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É½á¹¹ï¿½ï¿½vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª3ï¿½ï¿½Ê¸ï¿½ï¿½ï¿½ï¿½
+		vecv minus_forces;    //ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½minus_forcesï¿½ï¿½   ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É½á¹¹ï¿½ï¿½vecï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª3ï¿½ï¿½Ê¸ï¿½ï¿½ï¿½ï¿½	
+		atomv grid_atoms;//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½grid_atomsï¿½ï¿½atomsï¿½ï¿½Ôªï¿½Ø¾ï¿½Îªatomï¿½ï¿½
 };
 
 

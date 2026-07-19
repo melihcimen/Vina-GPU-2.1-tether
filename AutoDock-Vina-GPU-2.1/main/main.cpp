@@ -206,6 +206,52 @@ std::vector<tether_restraint> read_tether_file(const std::string& filename, doub
 	return tethers;
 }
 
+// Reads a --dihedral_tether_file: lines "torsion_index ref [tol]" with angles in DEGREES
+// (# comments allowed). tol optional -> global_tol_deg. Ported verbatim from the CPU fork
+// (vina.cpp read_dihedral_tether_file); angles converted to radians for the model.
+std::vector<dihedral_restraint> read_dihedral_tether_file(const std::string& filename,
+                                                          double global_k, double global_tol_deg) {
+	std::ifstream in(filename.c_str());
+	if (!in)
+		throw std::runtime_error("Cannot open dihedral tether file: " + filename);
+	const double deg2rad = pi / 180.0;
+	std::vector<dihedral_restraint> tethers;
+	std::string line;
+	int line_number = 0;
+	while (std::getline(in, line)) {
+		++line_number;
+		std::string trimmed = boost::algorithm::trim_copy(line);
+		if (trimmed.empty() || trimmed[0] == '#')
+			continue;
+		std::istringstream ss(trimmed);
+		int torsion_index;
+		double ref_deg;
+		if (!(ss >> torsion_index >> ref_deg))
+			throw std::runtime_error("Malformed dihedral tether file line " + std::to_string(line_number)
+			                         + " (expected 'torsion_index ref [tol]'): " + line);
+		double tol_deg = global_tol_deg;
+		std::string tok;
+		if (ss >> tok) {
+			try { tol_deg = std::stod(tok); }
+			catch (const std::exception&) {
+				throw std::runtime_error("Malformed tol on dihedral tether file line "
+				                         + std::to_string(line_number) + ": " + line);
+			}
+			std::string extra;
+			if (ss >> extra)
+				throw std::runtime_error("Too many fields on dihedral tether file line " + std::to_string(line_number)
+				                         + " (expected at most 3: 'torsion_index ref [tol]'): " + line);
+		}
+		dihedral_restraint t;
+		t.torsion_index = (sz)torsion_index;
+		t.ref = ref_deg * deg2rad;
+		t.k = global_k;
+		t.tol = tol_deg * deg2rad;
+		tethers.push_back(t);
+	}
+	return tethers;
+}
+
 // Reads a --tether_reference file: plain "x y z [tol]" list, or a .pdb/.pdbqt
 // (ATOM/HETATM records). Format auto-detected.
 std::vector<tether_reference_atom> read_tether_reference_file(const std::string& filename) {
@@ -828,6 +874,10 @@ Thank you!\n";
 		double tether_tol = 0.5;      // default (global) tolerance (Angstrom)
 		std::string tether_file;      // multi-atom tether file; empty = not used
 		std::string tether_reference; // coordinate reference file (indices resolved internally); empty = not used
+		// dihedral (torsion-angle) tethering
+		std::string dihedral_tether_file; // path to dihedral tether file; empty = not used
+		double dihedral_tether_k = 5.0;   // default force constant (kcal/mol/rad^2)
+		double dihedral_tether_tol = 10.0;// default tolerance (degrees)
 
 		// --prepare_tether (non-docking scaffold-prep mode)
 		bool prepare_tether = false;
@@ -891,6 +941,9 @@ Thank you!\n";
 			("tether_tol", value<double>(&tether_tol)->default_value(0.5), "tether tolerance radius (Angstrom); no penalty within this distance. Global default for --tether_reference atoms.")
 			("tether_file", value<std::string>(&tether_file), "file with multiple tethers, one per line: 'atom x y z tol' (# comments allowed). Uses --tether_k as the global force constant.")
 			("tether_reference", value<std::string>(&tether_reference), "scaffold reference by COORDINATE (no indices): a plain 'x y z [tol]' list or a .pdb/.pdbqt (ATOM/HETATM coords). Each atom is resolved to the nearest input ligand atom internally. Uses --tether_k and --tether_tol as defaults. Mutually exclusive with --tether_file.")
+			("dihedral_tether_file", value<std::string>(&dihedral_tether_file), "file with dihedral (torsion-angle) tethers, one per line: 'torsion_index ref [tol]' with angles in DEGREES (# comments allowed). ref=0 holds a torsion at the input-pose conformation. Uses --dihedral_tether_k as the global force constant and --dihedral_tether_tol when a line omits tol.")
+			("dihedral_tether_k", value<double>(&dihedral_tether_k)->default_value(5.0), "dihedral tether force constant (kcal/mol/rad^2)")
+			("dihedral_tether_tol", value<double>(&dihedral_tether_tol)->default_value(10.0), "dihedral tether tolerance (degrees); no penalty within this angular deviation")
 			;
 		options_description prepare("Scaffold tether preparation (non-docking)");
 		prepare.add_options()
@@ -1151,6 +1204,18 @@ Thank you!\n";
 				// resolve against the INPUT pose, and the resulting movable-atom
 				// indices are copied straight into the device tether table.
 				apply_tethers(ms.back(), tether_file, tether_reference, tether_k, tether_tol, verbosity);
+				// Dihedral (torsion-angle) tethers: read the file, add to the model.
+				if (!dihedral_tether_file.empty()) {
+					std::vector<dihedral_restraint> dts =
+						read_dihedral_tether_file(dihedral_tether_file, dihedral_tether_k, dihedral_tether_tol);
+					for (size_t di = 0; di < dts.size(); ++di) {
+						ms.back().add_dihedral_tether(dts[di]);
+						if (verbosity > 0)
+							std::cout << "Dihedral tether added: torsion " << dts[di].torsion_index
+							          << " ref " << (dts[di].ref * 180.0 / pi) << " deg, k=" << dts[di].k
+							          << ", tol=" << (dts[di].tol * 180.0 / pi) << " deg\n";
+					}
+				}
 				out_names_valid.push_back(out_names[i]);
 			}
 			catch (parse_error& e) {

@@ -14,6 +14,7 @@
 #define MAX_NUM_OF_RIGID 48
 #define MAX_NUM_OF_ATOMS 130
 #define MAX_NUM_OF_TETHERS 32
+#define MAX_NUM_OF_DIHEDRAL_TETHERS 32
 #define SIZE_OF_MOLEC_STRUC ((3+4+MAX_NUM_OF_LIG_TORSION+MAX_NUM_OF_FLEX_TORSION+ 1)*sizeof(float) )
 #define SIZE_OF_CHANGE_STRUC ((3+3+MAX_NUM_OF_LIG_TORSION+MAX_NUM_OF_FLEX_TORSION + 1)*sizeof(float))
 #define MAX_HESSIAN_MATRIX_SIZE ((6 +  MAX_NUM_OF_LIG_TORSION + MAX_NUM_OF_FLEX_TORSION)*(6 +  MAX_NUM_OF_LIG_TORSION + MAX_NUM_OF_FLEX_TORSION + 1) / 2)
@@ -167,6 +168,13 @@ typedef struct {
 	float tether_ref [MAX_NUM_OF_TETHERS][3];
 	float tether_k   [MAX_NUM_OF_TETHERS];
 	float tether_tol [MAX_NUM_OF_TETHERS];
+	// ---- Dihedral (torsion-angle) tethers -- appended at the very END, same rationale.
+	// num_dihedral_tethers == 0 -> the kernel loop never runs -> stock behavior.
+	int   num_dihedral_tethers;
+	int   dihedral_torsion[MAX_NUM_OF_DIHEDRAL_TETHERS];
+	float dihedral_ref    [MAX_NUM_OF_DIHEDRAL_TETHERS];
+	float dihedral_k      [MAX_NUM_OF_DIHEDRAL_TETHERS];
+	float dihedral_tol    [MAX_NUM_OF_DIHEDRAL_TETHERS];
 } m_cl;
 
 typedef struct {

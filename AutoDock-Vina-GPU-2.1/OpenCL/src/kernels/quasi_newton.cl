@@ -557,6 +557,27 @@ float m_eval_deriv(						output_type_cl*		c,
 
 	POT_deriv(&m->minus_forces, &m->ligand.rigid, &m->m_coords, g);
 
+	// ---- DIHEDRAL TETHER: flat-bottom quadratic torsion-angle restraint ----
+	// Angular counterpart of the position tether. Injected AFTER POT_deriv, the one point
+	// where the torsion gradient slot g->lig_torsion[] is live (POT_deriv writes it) -- the
+	// GPU analog of the CPU quasi_newton_aux site (after eval_deriv). Reads the conf torsion
+	// value c->lig_torsion[], adds +dE/dtheta to g->lig_torsion[] (same +grad convention as
+	// minus_forces=+dE/dx, so BFGS pulls toward ref). delta wrapped to [-pi,pi] via
+	// normalize_angle. num_dihedral_tethers == 0 -> loop never runs -> stock behavior.
+	for (int di = 0; di < m->num_dihedral_tethers; di++) {
+		int tj = m->dihedral_torsion[di];
+		if (tj < 0 || tj >= m->ligand.rigid.num_children) continue; // out of range: ignore
+		float delta = c->lig_torsion[tj] - m->dihedral_ref[di];
+		normalize_angle(&delta);                       // wrap to [-pi, pi]; handles the seam
+		float ad = fabs(delta);
+		float dtol = m->dihedral_tol[di];
+		if (ad > dtol) {                               // inside tolerance: no penalty, no gradient
+			float excess = ad - dtol;
+			e += m->dihedral_k[di] * excess * excess;
+			g->lig_torsion[tj] += 2.0f * m->dihedral_k[di] * excess * (delta > 0.0f ? 1.0f : -1.0f);
+		}
+	}
+
 	return e;
 }
 
