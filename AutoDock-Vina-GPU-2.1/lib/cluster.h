@@ -25,9 +25,10 @@ struct cluster_options {
 	int         max_core;      // maximum core heavy-atom count (guards against huge fused systems)
 	double      sim;           // minimum shared-core fraction to merge near-scaffolds; 1.0 = exact isomorphism only
 	bool        strict_bonds;  // also require bond order/aromatic in core matching (default: element + connectivity)
+	bool        rigid_core;    // also derive+emit a RIGID aromatic/sp2 sub-core (drops sp3 flexible linkers) per cluster
 
 	cluster_options()
-		: min_core(3), max_core(64), sim(1.0), strict_bonds(false) {}
+		: min_core(3), max_core(64), sim(1.0), strict_bonds(false), rigid_core(false) {}
 };
 
 // Runs --cluster_ligands. Returns 0 on success, non-zero on error (message to std::cerr).

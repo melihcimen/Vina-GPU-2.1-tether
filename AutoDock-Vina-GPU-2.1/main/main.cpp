@@ -887,7 +887,7 @@ Thank you!\n";
 		// --prepare_tether --prepare_batch (STEP 3) + --cluster_ligands (STEP 1), non-docking
 		bool pt_batch = false;
 		std::string pt_analogs, pt_out_dir;
-		bool cluster_ligands = false, cl_strict = false;
+		bool cluster_ligands = false, cl_strict = false, cl_rigid_core = false;
 		std::string cl_database, cl_out_clusters, cl_core_dir;
 		int cl_min_core = 3, cl_max_core = 64;
 		double cl_sim = 1.0;
@@ -974,6 +974,7 @@ Thank you!\n";
 			("max_core", value<int>(&cl_max_core)->default_value(64), "[--cluster_ligands] maximum core heavy-atom count")
 			("sim", value<double>(&cl_sim)->default_value(1.0), "[--cluster_ligands] minimum shared-core fraction to merge near-scaffolds; 1.0 = exact only")
 			("cluster_strict", bool_switch(&cl_strict), "[--cluster_ligands] also require bond order/aromatic in core matching")
+			("rigid_core", bool_switch(&cl_rigid_core), "[--cluster_ligands] also emit a RIGID sub-core per cluster (largest connected aromatic/sp2 component, dropping sp3 flexible linkers); with --core_dir writes cluster_<id>_rigidcore.mol2")
 			;
 		options_description config("Configuration file (optional)");
 		config.add_options()
@@ -1057,6 +1058,7 @@ Thank you!\n";
 			cl.max_core = cl_max_core;
 			cl.sim = cl_sim;
 			cl.strict_bonds = cl_strict;
+			cl.rigid_core   = cl_rigid_core;
 			return run_cluster_ligands(cl);
 		}
 

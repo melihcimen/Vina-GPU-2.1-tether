@@ -165,6 +165,70 @@ static bool core_is_rigid(const mol2_molecule& core) {
 	return true;
 }
 
+// An atom is sp3 (conformationally flexible) iff its Sybyl type ends in ".3"
+// (C.3, N.3, O.3, S.3, P.3). Aromatic (.ar), sp2 (.2) and planar (.pl3) atoms are rigid.
+static bool is_sp3_atom(const std::string& sybyl) {
+	return sybyl.size() >= 2 && sybyl.compare(sybyl.size() - 2, 2, ".3") == 0;
+}
+
+// Derives the RIGID sub-core of a Murcko core: the largest CONNECTED component of the
+// subgraph induced by NON-sp3 atoms (aromatic / sp2 / planar). This drops flexible sp3
+// linker atoms -- chains (e.g. -O-CH2-) and saturated rings (e.g. cyclohexyl) -- whose
+// conformation differs between a docked template and its analogs and so defeats a
+// coordinate tether. The rigid sub-core is the part that aligns tightly (VS3: residual
+// ~0.15 A vs the full core's ~0.97 A), so --tether_reference resolves against it.
+// Original mol2 atom ids are preserved. If the result has < min_core atoms or no ring,
+// sets fell_back=true and returns the full core unchanged (recorded, never silent).
+static mol2_molecule rigid_subcore(const mol2_molecule& core, int min_core, bool& fell_back) {
+	fell_back = false;
+	sz n = core.atoms.size();
+	std::vector<bool> rigid(n, false);
+	for (sz i = 0; i < n; ++i) rigid[i] = !is_sp3_atom(core.atoms[i].sybyl);
+
+	// connected components of the rigid-atom subgraph (edges: bonds with both ends rigid)
+	std::vector<int> comp(n, -1);
+	int ncomp = 0;
+	for (sz s = 0; s < n; ++s) {
+		if (!rigid[s] || comp[s] >= 0) continue;
+		std::vector<int> stack; stack.push_back((int)s); comp[s] = ncomp;
+		while (!stack.empty()) {
+			int u = stack.back(); stack.pop_back();
+			for (sz k = 0; k < core.adj[u].size(); ++k) {
+				int nb = core.adj[u][k].first;
+				if (rigid[nb] && comp[nb] < 0) { comp[nb] = ncomp; stack.push_back(nb); }
+			}
+		}
+		++ncomp;
+	}
+	int best = -1, bestsz = 0;
+	std::vector<int> csize(ncomp, 0);
+	for (sz i = 0; i < n; ++i) if (comp[i] >= 0) csize[comp[i]]++;
+	for (int c = 0; c < ncomp; ++c) if (csize[c] > bestsz) { bestsz = csize[c]; best = c; }
+	if (best < 0) { fell_back = true; return core; }  // no rigid atoms at all
+
+	mol2_molecule sub;
+	sub.mol_name = core.mol_name;
+	std::vector<int> remap(n, -1);
+	for (sz i = 0; i < n; ++i) {
+		if (comp[i] != best) continue;
+		remap[i] = (int)sub.atoms.size();
+		sub.atoms.push_back(core.atoms[i]);
+	}
+	for (sz b = 0; b < core.bonds.size(); ++b) {
+		int na = remap[core.bonds[b].a], nb = remap[core.bonds[b].b];
+		if (na < 0 || nb < 0) continue;
+		mol2_bond nbnd = core.bonds[b]; nbnd.a = na; nbnd.b = nb;
+		sub.bonds.push_back(nbnd);
+	}
+	sub.build_adjacency();
+
+	if ((int)sub.atoms.size() < min_core || ring_system_count(sub) == 0) {
+		fell_back = true;
+		return core;
+	}
+	return sub;
+}
+
 // Canonical, order-independent signature of a core: element histogram + bond count +
 // aromatic-atom count + ring-system count. Two cores with different signatures cannot
 // be isomorphic, so signatures bucket candidates cheaply before VF2 confirmation.
@@ -395,9 +459,21 @@ int run_cluster_ligands(const cluster_options& opt) {
 			size_hist[(int)mem.size()]++;
 			if (mem.size() >= 2) ++multi_clusters; else ++singletons_core;
 
+			// Optional RIGID sub-core (aromatic/sp2 largest connected component).
+			mol2_molecule rcore;
+			bool rc_fell_back = false;
+			int rc_atoms = 0;
+			if (opt.rigid_core) {
+				rcore = rigid_subcore(cores[rep], opt.min_core, rc_fell_back);
+				rc_atoms = (int)rcore.atoms.size();
+			}
+
 			out << "# cluster " << (int)c << " size " << (int)mem.size()
 			    << " core_atoms " << csz << " rings " << rings
-			    << " rigid " << (rigid ? 1 : 0) << " sig " << sigs[rep] << "\n";
+			    << " rigid " << (rigid ? 1 : 0);
+			if (opt.rigid_core)
+				out << " rigidcore_atoms " << rc_atoms << (rc_fell_back ? " (fallback=full_core)" : "");
+			out << " sig " << sigs[rep] << "\n";
 			for (sz k = 0; k < mem.size(); ++k)
 				out << "member " << ids[mem[k]] << "\n";
 			out << "core_idx " << ids[rep] << " :";
@@ -414,6 +490,16 @@ int run_cluster_ligands(const cluster_options& opt) {
 					write_fresh_mol2(cores[rep], cn.str(), fn.str());
 				} catch (const std::exception& e) {
 					std::cerr << "WARNING: " << e.what() << "\n";
+				}
+				if (opt.rigid_core) {
+					std::ostringstream rfn;
+					rfn << opt.core_dir << "/cluster_" << (int)c << "_rigidcore.mol2";
+					try {
+						std::ostringstream rn; rn << "cluster_" << (int)c << "_rigidcore";
+						write_fresh_mol2(rcore, rn.str(), rfn.str());
+					} catch (const std::exception& e) {
+						std::cerr << "WARNING: " << e.what() << "\n";
+					}
 				}
 			}
 		}
@@ -436,8 +522,11 @@ int run_cluster_ligands(const cluster_options& opt) {
 			std::cout << " " << it->second << "x[" << it->first << "]";
 		std::cout << "\n";
 		std::cout << "  wrote " << opt.out_clusters << "\n";
-		if (!opt.core_dir.empty())
+		if (!opt.core_dir.empty()) {
 			std::cout << "  wrote per-cluster core mol2 -> " << opt.core_dir << "/cluster_<id>_core.mol2\n";
+			if (opt.rigid_core)
+				std::cout << "  wrote per-cluster RIGID sub-core mol2 -> " << opt.core_dir << "/cluster_<id>_rigidcore.mol2\n";
+		}
 		return 0;
 	} catch (const std::exception& e) {
 		std::cerr << "ERROR (cluster_ligands): " << e.what() << "\n";
