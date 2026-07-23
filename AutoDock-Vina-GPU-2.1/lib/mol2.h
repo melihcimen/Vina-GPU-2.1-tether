@@ -33,6 +33,7 @@ struct mol2_bond {
 };
 
 struct mol2_molecule {
+	std::string             mol_name;  // the @<TRIPOS>MOLECULE name line (ligand id); "" if none
 	std::vector<mol2_atom>  atoms;
 	std::vector<mol2_bond>  bonds;
 	// Every line of the source file, kept verbatim so the writer can reproduce
@@ -50,7 +51,15 @@ struct mol2_molecule {
 };
 
 // Reads a mol2 file. Throws std::runtime_error naming the problem on malformed input.
+// If the file contains several @<TRIPOS>MOLECULE blocks, only the first is returned.
 mol2_molecule read_mol2(const std::string& filename);
+
+// Reads a multi-molecule mol2 file: every @<TRIPOS>MOLECULE block becomes one
+// mol2_molecule (with its mol_name populated from the block's name line). Blocks that
+// fail to parse (no ATOM records, malformed) are skipped and their 1-based index is
+// appended to `skipped` (if non-null); the read never aborts on a single bad block.
+std::vector<mol2_molecule> read_multi_mol2(const std::string& filename,
+                                           std::vector<int>* skipped = 0);
 
 // Writes `mol` to `filename`, reproducing the source file verbatim except that each
 // ATOM record's coordinates are replaced by the (possibly transformed) coords in

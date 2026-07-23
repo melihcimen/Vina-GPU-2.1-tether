@@ -40,24 +40,19 @@ static int order_from_bond_type(const std::string& type) {
 	return 0;                   // "ar", "du", "un", "nc", ... : no plain integer order
 }
 
-mol2_molecule read_mol2(const std::string& filename) {
-	std::ifstream in(filename.c_str());
-	if (!in)
-		throw std::runtime_error("Cannot open mol2 file: " + filename);
-
+// Parses one molecule from an already-split block of raw lines (a single
+// @<TRIPOS>MOLECULE record and everything that follows it up to the next one).
+// The returned molecule keeps `raw_lines` == the block, so write_mol2 round-trips it.
+// Throws std::runtime_error naming the problem on malformed input.
+static mol2_molecule parse_mol2_block(const std::vector<std::string>& raw_lines) {
 	mol2_molecule mol;
-	std::string line;
-	while (std::getline(in, line)) {
-		// Normalize away a trailing '\r' so files authored on Windows round-trip cleanly.
-		if (!line.empty() && line[line.size() - 1] == '\r')
-			line.erase(line.size() - 1);
-		mol.raw_lines.push_back(line);
-	}
+	mol.raw_lines = raw_lines;
 
 	// mol2 is section-based; a section begins at a line starting with "@<TRIPOS>".
-	// We only need to interpret the ATOM and BOND sections; everything else is kept
+	// We interpret MOLECULE (for the name), ATOM, and BOND; everything else is kept
 	// verbatim in raw_lines for the writer.
-	enum { SEC_NONE, SEC_ATOM, SEC_BOND, SEC_OTHER } section = SEC_NONE;
+	enum { SEC_NONE, SEC_MOLECULE, SEC_ATOM, SEC_BOND, SEC_OTHER } section = SEC_NONE;
+	bool got_name = false;
 	// Maps a file atom id -> 0-based index into mol.atoms, so bonds can reference atoms.
 	std::vector<int> id_to_index;
 	int max_id = 0;
@@ -68,9 +63,20 @@ mol2_molecule read_mol2(const std::string& filename) {
 
 		if (boost::algorithm::starts_with(trimmed, "@<TRIPOS>")) {
 			std::string tag = trimmed.substr(std::string("@<TRIPOS>").size());
-			if (tag == "ATOM")      section = SEC_ATOM;
+			if (tag == "MOLECULE")  section = SEC_MOLECULE;
+			else if (tag == "ATOM") section = SEC_ATOM;
 			else if (tag == "BOND") section = SEC_BOND;
 			else                    section = SEC_OTHER;
+			continue;
+		}
+
+		if (section == SEC_MOLECULE) {
+			// The first data line of the MOLECULE record is the molecule name. Comments
+			// (leading '#') are skipped; blank name lines are allowed (name stays "").
+			if (!got_name && !(trimmed.size() && trimmed[0] == '#')) {
+				mol.mol_name = trimmed;
+				got_name = true;
+			}
 			continue;
 		}
 
@@ -122,10 +128,70 @@ mol2_molecule read_mol2(const std::string& filename) {
 	}
 
 	if (mol.atoms.empty())
-		throw std::runtime_error("mol2 file has no ATOM records: " + filename);
+		throw std::runtime_error("mol2 block has no ATOM records");
 
 	mol.build_adjacency();
 	return mol;
+}
+
+// Reads all lines of a file, stripping a trailing '\r' so Windows files round-trip.
+static std::vector<std::string> read_lines(const std::string& filename) {
+	std::ifstream in(filename.c_str());
+	if (!in)
+		throw std::runtime_error("Cannot open mol2 file: " + filename);
+	std::vector<std::string> lines;
+	std::string line;
+	while (std::getline(in, line)) {
+		if (!line.empty() && line[line.size() - 1] == '\r')
+			line.erase(line.size() - 1);
+		lines.push_back(line);
+	}
+	return lines;
+}
+
+mol2_molecule read_mol2(const std::string& filename) {
+	try {
+		return parse_mol2_block(read_lines(filename));
+	} catch (const std::runtime_error& e) {
+		// Re-throw with the filename attached (parse_mol2_block is filename-agnostic).
+		throw std::runtime_error(std::string(e.what()) + ": " + filename);
+	}
+}
+
+std::vector<mol2_molecule> read_multi_mol2(const std::string& filename,
+                                           std::vector<int>* skipped) {
+	std::vector<std::string> lines = read_lines(filename);
+
+	// Split into per-molecule blocks at each "@<TRIPOS>MOLECULE" header. Any preamble
+	// before the first header is ignored. Each block is parsed independently; a block
+	// that fails to parse is recorded in `skipped` (1-based) and does not abort the read.
+	std::vector<mol2_molecule> mols;
+	std::vector<std::string> block;
+	bool in_block = false;
+	int block_index = 0;   // 1-based index of the current block, for `skipped` reporting
+
+	for (sz i = 0; i < lines.size(); ++i) {
+		bool is_header = boost::algorithm::starts_with(
+		    boost::algorithm::trim_copy(lines[i]), "@<TRIPOS>MOLECULE");
+		if (is_header) {
+			if (in_block) {           // flush the block that just ended
+				++block_index;
+				try { mols.push_back(parse_mol2_block(block)); }
+				catch (const std::runtime_error&) { if (skipped) skipped->push_back(block_index); }
+			}
+			block.clear();
+			in_block = true;
+		}
+		if (in_block)
+			block.push_back(lines[i]);
+	}
+	if (in_block) {                   // flush the final block
+		++block_index;
+		try { mols.push_back(parse_mol2_block(block)); }
+		catch (const std::runtime_error&) { if (skipped) skipped->push_back(block_index); }
+	}
+
+	return mols;
 }
 
 // Formats one ATOM record with (possibly updated) coordinates, preserving id, name,

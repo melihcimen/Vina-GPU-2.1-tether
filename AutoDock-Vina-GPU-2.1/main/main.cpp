@@ -52,6 +52,7 @@
 #include <experimental/filesystem>
 #include "tether.h"          // scaffold position tethering
 #include "prepare_tether.h"  // --prepare_tether (non-docking scaffold prep)
+#include "cluster.h"         // --cluster_ligands (non-docking scaffold clusterer)
 #include "kernel2.h"         // MAX_NUM_OF_TETHERS (device tether-table capacity)
 #include <fstream>
 #include <iomanip>
@@ -883,6 +884,13 @@ Thank you!\n";
 		bool prepare_tether = false;
 		bool pt_strict = false;
 		std::string pt_ref, pt_analog, pt_scaffold_mol2, pt_scaffold_smarts, pt_out_ligand, pt_out_ref;
+		// --prepare_tether --prepare_batch (STEP 3) + --cluster_ligands (STEP 1), non-docking
+		bool pt_batch = false;
+		std::string pt_analogs, pt_out_dir;
+		bool cluster_ligands = false, cl_strict = false;
+		std::string cl_database, cl_out_clusters, cl_core_dir;
+		int cl_min_core = 3, cl_max_core = 64;
+		double cl_sim = 1.0;
 
 		positional_options_description positional; // remains empty
 
@@ -955,6 +963,17 @@ Thank you!\n";
 			("out_ligand", value<std::string>(&pt_out_ligand), "[--prepare_tether] output path for the aligned analog (mol2)")
 			("out_ref", value<std::string>(&pt_out_ref), "[--prepare_tether] output path for the reference-coordinate file consumed by --tether_reference")
 			("scaffold_strict", bool_switch(&pt_strict), "[--prepare_tether] also require bond order/aromatic flag to match (default: element + connectivity)")
+			("prepare_batch", bool_switch(&pt_batch), "[--prepare_tether] batch mode: align every molecule in --analogs onto --ref, writing <id>.mol2 + <id>_ref.txt into --out_dir")
+			("analogs", value<std::string>(&pt_analogs), "[--prepare_tether --prepare_batch] multi-molecule mol2 of cluster members to align")
+			("out_dir", value<std::string>(&pt_out_dir), "[--prepare_tether --prepare_batch] output directory for aligned <id>.mol2 and <id>_ref.txt")
+			("cluster_ligands", bool_switch(&cluster_ligands), "run the non-docking scaffold clusterer: group a multi-molecule mol2 database by shared Bemis-Murcko core and write clusters.txt. No receptor/box/GPU.")
+			("database", value<std::string>(&cl_database), "[--cluster_ligands] input multi-molecule Tripos mol2")
+			("out_clusters", value<std::string>(&cl_out_clusters), "[--cluster_ligands] output clusters file")
+			("core_dir", value<std::string>(&cl_core_dir), "[--cluster_ligands] optional directory for per-cluster core mol2 files")
+			("min_core", value<int>(&cl_min_core)->default_value(3), "[--cluster_ligands] minimum core heavy-atom count")
+			("max_core", value<int>(&cl_max_core)->default_value(64), "[--cluster_ligands] maximum core heavy-atom count")
+			("sim", value<double>(&cl_sim)->default_value(1.0), "[--cluster_ligands] minimum shared-core fraction to merge near-scaffolds; 1.0 = exact only")
+			("cluster_strict", bool_switch(&cl_strict), "[--cluster_ligands] also require bond order/aromatic in core matching")
 			;
 		options_description config("Configuration file (optional)");
 		config.add_options()
@@ -1022,7 +1041,23 @@ Thank you!\n";
 			pt.out_ligand = pt_out_ligand;
 			pt.out_ref = pt_out_ref;
 			pt.strict_bonds = pt_strict;
-			return run_prepare_tether(pt);
+			pt.batch = pt_batch;
+			pt.analogs_file = pt_analogs;
+			pt.out_dir = pt_out_dir;
+			return pt_batch ? run_prepare_tether_batch(pt) : run_prepare_tether(pt);
+		}
+
+		// --cluster_ligands: non-docking scaffold clusterer (no receptor/box/GPU).
+		if (cluster_ligands) {
+			cluster_options cl;
+			cl.database = cl_database;
+			cl.out_clusters = cl_out_clusters;
+			cl.core_dir = cl_core_dir;
+			cl.min_core = cl_min_core;
+			cl.max_core = cl_max_core;
+			cl.sim = cl_sim;
+			cl.strict_bonds = cl_strict;
+			return run_cluster_ligands(cl);
 		}
 
 		// Coordinate-based scaffold tethering resolves indices internally; it cannot
