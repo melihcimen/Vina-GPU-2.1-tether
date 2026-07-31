@@ -368,7 +368,7 @@ void add_tether_to_model(model& m, int atom, double x, double y, double z, doubl
 // The host model's movable-atom order is what main_procedure_cl.cpp copies into
 // m_cl, so these indices are directly valid device indices.
 void add_tethers_from_reference(model& m, const std::vector<tether_reference_atom>& refs,
-                                double k, double global_tol, int verbosity) {
+                                double k, double global_tol, int verbosity, double resolve_tol) {
 	sz n = m.num_movable_atoms();
 	if (n == 0)
 		throw std::runtime_error("Cannot resolve tether reference: model has no movable atoms.");
@@ -384,12 +384,12 @@ void add_tethers_from_reference(model& m, const std::vector<tether_reference_ato
 			if (dist < best) { second = best; best = dist; best_i = i; }
 			else if (dist < second) { second = dist; }
 		}
-		if (best > 0.3) {
+		if (best > resolve_tol) {
 			std::ostringstream msg;
 			msg.setf(std::ios::fixed, std::ios::floatfield);
 			msg << std::setprecision(3)
 			    << "Tether reference atom " << (r + 1) << " at (" << p[0] << ", " << p[1] << ", " << p[2]
-			    << ") has no movable ligand atom within 0.3 A (nearest is " << best << " A away).";
+			    << ") has no movable ligand atom within " << resolve_tol << " A (nearest is " << best << " A away).";
 			throw std::runtime_error(msg.str());
 		}
 		if (second - best < 0.5) {
@@ -431,7 +431,7 @@ std::string tether_remarks(const model& m) {
 
 // Applies whichever tether source the user asked for to one parsed model.
 void apply_tethers(model& m, const std::string& tether_file, const std::string& tether_reference,
-                   double tether_k, double tether_tol, int verbosity) {
+                   double tether_k, double tether_tol, int verbosity, double tether_resolve_tol) {
 	if (!tether_reference.empty()) {
 		std::vector<tether_reference_atom> refs = read_tether_reference_file(tether_reference);
 		if (refs.size() > MAX_NUM_OF_TETHERS) {
@@ -440,7 +440,7 @@ void apply_tethers(model& m, const std::string& tether_file, const std::string& 
 			    << MAX_NUM_OF_TETHERS << ".";
 			throw std::runtime_error(msg.str());
 		}
-		add_tethers_from_reference(m, refs, tether_k, tether_tol, verbosity);
+		add_tethers_from_reference(m, refs, tether_k, tether_tol, verbosity, tether_resolve_tol);
 	} else if (!tether_file.empty()) {
 		std::vector<tether_restraint> ts = read_tether_file(tether_file, tether_k);
 		if (ts.size() > MAX_NUM_OF_TETHERS) {
@@ -876,6 +876,7 @@ Thank you!\n";
 		// tethering
 		double tether_k = 5.0;        // default force constant
 		double tether_tol = 0.5;      // default (global) tolerance (Angstrom)
+		double tether_resolve_tol = 0.3; // coordinate-resolution radius for --tether_reference (default 0.3 = unchanged)
 		std::string tether_file;      // multi-atom tether file; empty = not used
 		std::string tether_reference; // coordinate reference file (indices resolved internally); empty = not used
 		// dihedral (torsion-angle) tethering
@@ -953,6 +954,7 @@ Thank you!\n";
 			("tether_k", value<double>(&tether_k)->default_value(5.0), "tether force constant (kcal/mol/Angstrom^2)")
 			("tether_tol", value<double>(&tether_tol)->default_value(0.5), "tether tolerance radius (Angstrom); no penalty within this distance. Global default for --tether_reference atoms.")
 			("tether_file", value<std::string>(&tether_file), "file with multiple tethers, one per line: 'atom x y z tol' (# comments allowed). Uses --tether_k as the global force constant.")
+			("tether_resolve_tol", value<double>(&tether_resolve_tol)->default_value(0.3), "[--tether_reference] coordinate-resolution radius (Angstrom): a reference atom must have an input-ligand atom within this distance to resolve. Default 0.3 (unchanged). Raise it if the input pose is slightly perturbed relative to the reference (e.g. re-perceived geometry).")
 			("tether_reference", value<std::string>(&tether_reference), "scaffold reference by COORDINATE (no indices): a plain 'x y z [tol]' list or a .pdb/.pdbqt (ATOM/HETATM coords). Each atom is resolved to the nearest input ligand atom internally. Uses --tether_k and --tether_tol as defaults. Mutually exclusive with --tether_file.")
 			("dihedral_tether_file", value<std::string>(&dihedral_tether_file), "file with dihedral (torsion-angle) tethers, one per line: 'torsion_index ref [tol]' with angles in DEGREES (# comments allowed). ref=0 holds a torsion at the input-pose conformation. Uses --dihedral_tether_k as the global force constant and --dihedral_tether_tol when a line omits tol.")
 			("dihedral_tether_k", value<double>(&dihedral_tether_k)->default_value(5.0), "dihedral tether force constant (kcal/mol/rad^2)")
@@ -1267,7 +1269,7 @@ Thank you!\n";
 				// Attach tethers now that the ligand is parsed: coordinate references
 				// resolve against the INPUT pose, and the resulting movable-atom
 				// indices are copied straight into the device tether table.
-				apply_tethers(ms.back(), tether_file, this_ref, tether_k, tether_tol, verbosity);
+				apply_tethers(ms.back(), tether_file, this_ref, tether_k, tether_tol, verbosity, tether_resolve_tol);
 				// Dihedral (torsion-angle) tethers: read the file, add to the model.
 				if (!dihedral_tether_file.empty()) {
 					std::vector<dihedral_restraint> dts =
