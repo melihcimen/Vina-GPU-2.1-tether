@@ -1,3 +1,25 @@
+# Vina-GPU 2.1 with scaffold restraints
+
+This is a fork of [Vina-GPU 2.1](https://github.com/DeltaGroupNJUPT/Vina-GPU-2.1) that
+adds restrained docking: part of a ligand can be held near coordinates you supply while
+the rest is searched normally. It is the OpenCL port of the feature developed in
+**[AutoDock-Vina-tether](https://github.com/melihcimen/AutoDock-Vina-tether)**, which is
+the entry point. Go there for the method, the flags, the benchmark, the results and the
+limitations. This repository exists so the OpenCL engine has the same feature with the
+same flags and the same defaults.
+
+One upstream defect was fixed while porting: `lib/main_procedure_cl.cpp` passed a zero
+sentinel instead of the real movable-atom count, so the device read uninitialised
+entries. It now passes the real count.
+
+What is upstream and what was added is listed in [`CHANGES.md`](CHANGES.md). The license
+is upstream's, Apache 2.0, unchanged.
+
+Build instructions, requirements and the original documentation follow below, as
+published by the upstream authors.
+
+---
+
 # Vina-GPU 2.1
 Vina-GPU 2.1 further improves the virtual screening runtime and accuracy with the noval RILC-BFGS and GCS mthods based on Vina-GPU 2.0. 
 Vina-GPU 2.1 includes AutoDock-Vina-GPU 2.1, QuickVina 2-GPU 2.1 and QuickVina-W-GPU 2.1.
