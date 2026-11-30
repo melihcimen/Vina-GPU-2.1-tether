@@ -2,8 +2,8 @@
 # M6 STEP 1 analysis: powered variance (7 seeds), tethered vs untethered.
 import os, subprocess, re, statistics as st, json
 
-SW="/home/melih/vinagpu_work/sweep"; S="/home/melih/ssbind_data/structures/no_flex"
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m6_tmp"; os.makedirs(TMP,exist_ok=True)
+SW="$HOME/vinagpu_work/sweep"; S="$HOME/ssbind_data/structures/no_flex"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m6_tmp"; os.makedirs(TMP,exist_ok=True)
 SEEDS=["12345","54321","99999","11111","22222","33333","77777"]
 DISCR=["3upi","5gsp","5si4","8b1n","3fvn","7t2g","2r3f","3sx4","4o1z","5sg1","8ea7","8zyo"]
 NEITHER=["2p8s","8p77","7gd7","4b82"]

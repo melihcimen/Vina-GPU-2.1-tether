@@ -8,8 +8,8 @@ import numpy as np
 from spyrmsd import io as spio
 from spyrmsd import rmsd as spr
 
-SW="/home/melih/vinagpu_work/sweep"; S="/home/melih/ssbind_data/structures/no_flex"
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"; os.makedirs(TMP,exist_ok=True)
+SW="$HOME/vinagpu_work/sweep"; S="$HOME/ssbind_data/structures/no_flex"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"; os.makedirs(TMP,exist_ok=True)
 DOCKFAIL={"2zq2","3wax","4y71","7c92"}
 runnable=[x for x in open(f"{SW}/runnable.txt").read().split() if x not in DOCKFAIL]  # 35
 SEED16=["3upi","5gsp","5si4","8b1n","3fvn","7t2g","2r3f","3sx4","4o1z","5sg1","8ea7","8zyo",

@@ -3,8 +3,8 @@
 # tethered vs untethered, top-1 and best-of-modes, with seed robustness.
 import os, csv, json, statistics as st
 
-SW="/home/melih/vinagpu_work/sweep"; S="/home/melih/ssbind_data/structures/no_flex"
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"
+SW="$HOME/vinagpu_work/sweep"; S="$HOME/ssbind_data/structures/no_flex"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"
 scores=json.load(open(f"{TMP}/spyrmsd_scores.json"))
 DOCKFAIL={"2zq2":"Meeko CG0 macrocycle pseudo-atom (parser rejects)",
           "4y71":"Meeko CG0 macrocycle pseudo-atom (parser rejects)",

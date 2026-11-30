@@ -7,10 +7,10 @@ from statsmodels.stats.proportion import proportion_confint
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"; P="/home/melih/Vina-GPU-2.1/paper"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"; P="$HOME/Vina-GPU-2.1/paper"
 scores=json.load(open(f"{TMP}/spyrmsd_scores.json"))
 DOCKFAIL={"2zq2","3wax","4y71","7c92"}
-runnable=[x for x in open("/home/melih/vinagpu_work/sweep/runnable.txt").read().split() if x not in DOCKFAIL]
+runnable=[x for x in open("$HOME/vinagpu_work/sweep/runnable.txt").read().split() if x not in DOCKFAIL]
 SEED16=["3upi","5gsp","5si4","8b1n","3fvn","7t2g","2r3f","3sx4","4o1z","5sg1","8ea7","8zyo","2p8s","8p77","7gd7","4b82"]
 SEEDS=["12345","54321","99999","11111","22222","33333","77777"]
 rng=np.random.default_rng(20260718)
@@ -53,7 +53,7 @@ rlo,rhi=np.percentile(rr,[2.5,97.5])
 
 # ---- stats table ----
 with open(f"{P}/tables/stats_hardening.csv","w",newline="") as f:
-    cw=csv.writer(f)
+    cw=csv.writer(f, lineterminator='\n')
     cw.writerow(["PLACEMENT (35 systems, seed 12345, spyrmsd, Eq.4)"])
     cw.writerow(["depth","teth_rate","teth_95CI","untet_rate","untet_95CI","CI_verdict",
                  "McNemar_b/c","McNemar_exact_p","paired_diff_95CI","verdict"])

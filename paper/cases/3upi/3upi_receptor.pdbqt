@@ -1,4 +1,4 @@
-REMARK  Name = /home/melih/ssbind_data/structures/no_flex/pdbA/3upi.pdb
+REMARK  Name = <path>
 REMARK                            x       y       z     vdW  Elec       q    Type
 REMARK                         _______ _______ _______ _____ _____    ______ ____
 ATOM      1  N   SER A   1      42.515  43.522  18.908  0.00  0.00    +0.000 N 
@@ -1446,7 +1446,7 @@ ATOM   1442 HE21 GLN A 148      44.312  60.965  47.347  0.00  0.00    +0.000 HD
 ATOM   1443 HE22 GLN A 148      45.293  61.676  48.609  0.00  0.00    +0.000 HD
 ATOM   1444  H   GLN A 148      38.968  61.359  46.650  0.00  0.00    +0.000 HD
 TER 
-REMARK  Name = /home/melih/ssbind_data/structures/no_flex/pdbA/3upi.pdb
+REMARK  Name = <path>
 REMARK                            x       y       z     vdW  Elec       q    Type
 REMARK                         _______ _______ _______ _____ _____    ______ ____
 ATOM      1  N   ARG A 154      39.766  62.566  42.422  0.00  0.00    +0.000 NA

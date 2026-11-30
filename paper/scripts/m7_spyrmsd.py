@@ -5,8 +5,8 @@ import numpy as np
 from spyrmsd import io as spio
 from spyrmsd import rmsd as spr
 
-SW="/home/melih/vinagpu_work/sweep"; S="/home/melih/ssbind_data/structures/no_flex"
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"; os.makedirs(TMP,exist_ok=True)
+SW="$HOME/vinagpu_work/sweep"; S="$HOME/ssbind_data/structures/no_flex"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"; os.makedirs(TMP,exist_ok=True)
 
 def obabel(src,dst,extra=("-d",)):
     subprocess.run(["obabel",src,"-O",dst,*extra],capture_output=True)

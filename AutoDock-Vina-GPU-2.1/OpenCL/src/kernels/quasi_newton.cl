@@ -544,8 +544,8 @@ float m_eval_deriv(						output_type_cl*		c,
 		float uy = m->m_coords.coords[idx][1] - m->tether_ref[ti][1];
 		float uz = m->m_coords.coords[idx][2] - m->tether_ref[ti][2];
 		float d  = sqrt(ux * ux + uy * uy + uz * uz);
-		float tol = m->tether_tol[ti];
-		if (d > tol) {                       // inside tolerance: no penalty, no gradient
+		float tol = (m->tether_tol[ti] > 0.0f) ? m->tether_tol[ti] : 0.0f;
+		if (d > tol && d > 0.0f) {           // inside tolerance: no penalty, no gradient
 			float excess = d - tol;
 			e += m->tether_k[ti] * excess * excess;
 			float scale = 2.0f * m->tether_k[ti] * excess / d; // d > tol >= 0 -> safe
@@ -570,7 +570,7 @@ float m_eval_deriv(						output_type_cl*		c,
 		float delta = c->lig_torsion[tj] - m->dihedral_ref[di];
 		normalize_angle(&delta);                       // wrap to [-pi, pi]; handles the seam
 		float ad = fabs(delta);
-		float dtol = m->dihedral_tol[di];
+		float dtol = (m->dihedral_tol[di] > 0.0f) ? m->dihedral_tol[di] : 0.0f;
 		if (ad > dtol) {                               // inside tolerance: no penalty, no gradient
 			float excess = ad - dtol;
 			e += m->dihedral_k[di] * excess * excess;

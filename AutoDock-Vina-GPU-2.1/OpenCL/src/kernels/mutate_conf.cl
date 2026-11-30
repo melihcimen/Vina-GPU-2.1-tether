@@ -84,9 +84,11 @@ void output_type_cl_increment(output_type_cl* x, const change_cl* c, float facto
 		;
 	else {
 		const float a = sqrt(s);
-		//if (a <= epsilon_fl) printf("\nmutate: quaternion_normalize_approx ERROR!"); // Replace assert(a > epsilon_fl);
+		if (!(a > epsilon_fl)) {
+			q[0] = 1; q[1] = 0; q[2] = 0; q[3] = 0;
+			return;
+		}
 		for (int i = 0; i < 4; i++)q[i] *= (1 / a);
-		//if (quaternion_is_normalized(q) != true)printf("\nmutate: quaternion_normalize_approx() ERROR!");// Replace assert(quaternion_is_normalized(q));
 	}
 }
 

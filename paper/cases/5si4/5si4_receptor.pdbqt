@@ -1,4 +1,4 @@
-REMARK  Name = /home/melih/ssbind_data/structures/no_flex/pdbA/5si4.pdb
+REMARK  Name = <path>
 REMARK                            x       y       z     vdW  Elec       q    Type
 REMARK                         _______ _______ _______ _____ _____    ______ ____
 ATOM      1  N   GLY A 458      76.388  16.409  42.643  0.00  0.00    +0.000 NA

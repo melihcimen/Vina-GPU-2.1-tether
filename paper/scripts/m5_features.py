@@ -2,9 +2,9 @@
 # M5 STEP 1: predictor features for the 35 runnable ssBind systems (analysis only).
 import os, math, subprocess, re, sys
 
-SW = "/home/melih/vinagpu_work/sweep"
-S  = "/home/melih/ssbind_data/structures/no_flex"
-TMP= "/home/melih/.claude/jobs/db59c8aa/tmp/m5_tmp"; os.makedirs(TMP, exist_ok=True)
+SW = "$HOME/vinagpu_work/sweep"
+S  = "$HOME/ssbind_data/structures/no_flex"
+TMP= "$HOME/.claude/jobs/db59c8aa/tmp/m5_tmp"; os.makedirs(TMP, exist_ok=True)
 
 # quadrant labels from M4 (seed 12345)
 RESCUE   = ["3upi","5gsp","5si4","8b1n"]

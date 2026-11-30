@@ -4,10 +4,10 @@ import json, csv, os, statistics as st
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"; P="/home/melih/Vina-GPU-2.1/paper"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"; P="$HOME/Vina-GPU-2.1/paper"
 scores=json.load(open(f"{TMP}/spyrmsd_scores.json"))
 place=json.load(open(f"{TMP}/placement.json"))
-runnable=[x for x in open("/home/melih/vinagpu_work/sweep/runnable.txt").read().split() if x not in {"2zq2","3wax","4y71","7c92"}]
+runnable=[x for x in open("$HOME/vinagpu_work/sweep/runnable.txt").read().split() if x not in {"2zq2","3wax","4y71","7c92"}]
 
 def recB(a,b): return b<1.0 and b<a/2.0
 def bestofN(m,N): return any(recB(x["rmsdA"],x["rmsdB"]) for x in m[:N])
@@ -19,7 +19,7 @@ u1,u5,u9=rate("u",1),rate("u",5),rate("u",9)
 # ---- benchmark_comparison table ----
 def w(name,header,rows):
     with open(f"{P}/tables/{name}.csv","w",newline="") as f:
-        cw=csv.writer(f); cw.writerow(header); cw.writerows(rows)
+        cw=csv.writer(f, lineterminator='\n'); cw.writerow(header); cw.writerows(rows)
     with open(f"{P}/tables/{name}.md","w") as f:
         f.write("| "+" | ".join(header)+" |\n|"+"|".join("---" for _ in header)+"|\n")
         for r in rows: f.write("| "+" | ".join(str(x) for x in r)+" |\n")
@@ -41,7 +41,7 @@ w("benchmark_comparison",hdr,rows)
 # ---- coverage_60 table ----
 cov=place["coverage"]
 # reclass the 22 not_attempted as flex-set
-S="/home/melih/ssbind_data/structures"
+S="$HOME/ssbind_data/structures"
 def in_flex(pid): return os.path.exists(f"{S}/flex/ligandA/{pid}.mol2")
 crows=[]
 from collections import Counter

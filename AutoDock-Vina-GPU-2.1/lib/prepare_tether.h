@@ -23,11 +23,28 @@ struct prepare_tether_options {
 	bool        strict_bonds;    // also require bond order/aromatic to match (default: element+connectivity)
 
 	// --- Batch mode (STEP 3 of the screening pipeline) ---
-	bool        batch;           // loop the alignment over every molecule in a multi-mol2
-	std::string analogs_file;    // input: multi-molecule mol2 of cluster members (batch)
-	std::string out_dir;         // output directory for <id>.mol2 + <id>_ref.txt (batch)
+	bool        batch;             // loop the alignment over every molecule in a multi-mol2
+	std::string analogs_file;      // input: multi-molecule mol2 of cluster members (batch)
+	std::string out_dir;           // output directory for <id>.mol2 + <id>_ref.txt (batch)
+	double      min_scaffold_frac; // minimum connected query-atom fraction when full match fails (default 0.7 in batch, 1.0 in single-pair)
 
-	prepare_tether_options() : strict_bonds(false), batch(false) {}
+	// COZUMLEME ESIKLERI. Teshis bunlari KULLANICININ verdigi degerlerle yapmali.
+	// 25 Kasim denetimine kadar prepare_tether.cpp 0.3 / 0.5'i SABIT tutuyordu ve
+	// `--prepare_tether --prepare_batch ... --tether_resolve_tol 0.50` komutunda bayrak
+	// hata vermeden kabul edilip SESSIZCE yok sayiliyordu: arac, kullanici zaten 0.50
+	// gecmisken "varsayilan 0.3'te cozulmez, --tether_resolve_tol 0.50 gec" diye
+	// uyariyordu (codex/BULGULAR.md §A4).
+	// SADECE TESHISI etkiler. Yazilan dosyalar -- hizalanmis analog ve `_ref.txt` --
+	// bu esiklerden BAGIMSIZ kalir (hizalama Kabsch, referans koordinatlari eslesmeden
+	// gelir; esikler yalnizca asagidaki uyari blogunda okunur). Bu onemli: benchmark
+	// `sweep.sh` SHARES one prep directory across five tolerance values, and that
+	// paylasim gecerli kalmali.
+	double      resolve_tol;       // --tether_resolve_tol (motor varsayilani 0.3)
+	double      ambiguity_tol;     // --tether_ambiguity_tol (motor varsayilani 0.5)
+
+	prepare_tether_options()
+	    : strict_bonds(false), batch(false), min_scaffold_frac(0.7),
+	      resolve_tol(0.3), ambiguity_tol(0.5) {}
 };
 
 // Runs the single-pair prep. Returns 0 on success, non-zero on error (to std::cerr).

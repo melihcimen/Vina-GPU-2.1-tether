@@ -1,4 +1,4 @@
-REMARK  Name = /home/melih/ssbind_data/structures/no_flex/pdbA/7t2g.pdb
+REMARK  Name = <path>
 REMARK                            x       y       z     vdW  Elec       q    Type
 REMARK                         _______ _______ _______ _____ _____    ______ ____
 ATOM      1  N   LEU R  65      74.960 127.105  65.585  0.00  0.00    +0.000 NA

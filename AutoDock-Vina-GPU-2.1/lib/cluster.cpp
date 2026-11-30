@@ -10,6 +10,7 @@
 #include <map>
 #include <algorithm>
 #include <stdexcept>
+#include <sys/stat.h>   // mkdir for --core_dir
 
 // ---------------------------------------------------------------------------
 // Graph primitives (ring perception + Bemis-Murcko reduction), all in C++.
@@ -372,9 +373,22 @@ int run_cluster_ligands(const cluster_options& opt) {
 		std::vector<std::string>   ids(N);
 		std::vector<bool>          clusterable(N, false);
 		std::vector<std::string>   reason(N);       // why a ligand is a singleton (if so)
+		std::map<std::string, int> seen_ids;        // disambiguate duplicate mol_name entries
+
+		if (!opt.core_dir.empty())
+			mkdir(opt.core_dir.c_str(), 0755);   // create if absent; harmless if it exists
 
 		for (sz i = 0; i < N; ++i) {
-			ids[i] = safe_id(mols[i].mol_name, i);
+			std::string base_id = safe_id(mols[i].mol_name, i);
+			int count = ++seen_ids[base_id];
+			if (count > 1) {
+				std::ostringstream dis; dis << base_id << "_" << count;
+				ids[i] = dis.str();
+				std::cerr << "WARNING: duplicate molecule name '" << base_id
+				          << "' at index " << i << "; renamed to '" << ids[i] << "'\n";
+			} else {
+				ids[i] = base_id;
+			}
 			mol2_molecule heavy = heavy_only(mols[i]);
 			cores[i] = murcko_core(heavy);
 			int csz = (int)cores[i].atoms.size();

@@ -1,5 +1,39 @@
 #include <wrapcl.h>
 #include <iostream>
+#include <unistd.h>
+#include <limits.h>
+#include <sys/stat.h>
+
+static std::string get_exe_dir() {
+    char buf[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (len <= 0) return ".";
+    buf[len] = '\0';
+    std::string s(buf);
+    size_t pos = s.find_last_of('/');
+    return (pos == std::string::npos) ? "." : s.substr(0, pos);
+}
+
+static bool path_exists(const std::string& p) {
+    struct stat st;
+    return stat(p.c_str(), &st) == 0;
+}
+
+static std::string resolve_opencl_path(const std::string& p) {
+    if (path_exists(p)) return p;
+    std::string clean = p;
+    if (clean.rfind("./", 0) == 0) clean = clean.substr(2);
+    std::string candidate = get_exe_dir() + "/" + clean;
+    if (path_exists(candidate)) return candidate;
+    size_t slash = clean.find_last_of('/');
+    if (slash != std::string::npos) {
+        std::string base = clean.substr(slash + 1);
+        if (path_exists(base)) return base;
+        std::string base_cand = get_exe_dir() + "/" + base;
+        if (path_exists(base_cand)) return base_cand;
+    }
+    return p;
+}
 
 //https://stackoverflow.com/questions/24326432/convenient-way-to-show-opencl-error-codes
 const char* getErrorString(cl_int error)
@@ -94,10 +128,10 @@ void checkErr(cl_int err) {
 
 
 void read_file(char** program_file, size_t* program_size, std::string file_path) {
-    const char* file_path_trans = file_path.data();
+    std::string resolved = resolve_opencl_path(file_path);
     size_t size;
     char* str;
-    std::fstream f(file_path, (std::fstream::in | std::fstream::binary));
+    std::fstream f(resolved, (std::fstream::in | std::fstream::binary));
 
     if (f.is_open())
     {
@@ -120,7 +154,7 @@ void read_file(char** program_file, size_t* program_size, std::string file_path)
         *program_size = size+1;
         return;
     }
-   printf("Error: failed to open file\n: %s", file_path.data());
+   printf("Error: failed to open file\n: %s", resolved.data());
 }
 
 
@@ -132,6 +166,9 @@ void read_n_file(char** program_file, size_t* program_size, std::string file_pat
 
 
 void SetupPlatform(cl_platform_id** platforms, cl_int* gpu_platform) {
+    if (path_exists("/etc/OpenCL/vendors")) {
+        setenv("OCL_ICD_VENDORS", "/etc/OpenCL/vendors", 0);
+    }
     *gpu_platform = -1;
     cl_int err;
     cl_uint num_platform;
@@ -371,8 +408,9 @@ void SetupBuildProgramWithSource(cl_program program_cl, cl_program program_head,
     option += std::string("CL3.0");
     printf("\nOpenCL version: 3.0\n");fflush(stdout);
 #endif
+    std::string resolved_inc = resolve_opencl_path(include_path);
     std::string head_inc_path = "-I ";
-    std::string full_path = head_inc_path + include_path + option + addtion;
+    std::string full_path = head_inc_path + resolved_inc + option + addtion;
     const char* options = full_path.data();
 
     
@@ -413,23 +451,39 @@ void SaveProgramToBinary(cl_program program_cl,const char* file_name) {
         programBinaries[i] = (unsigned char*)malloc(sizeof(unsigned char) * programBinarySize[i]);
     }
     err = clGetProgramInfo(program_cl, CL_PROGRAM_BINARIES, sizeof(unsigned char*) * numDevices, programBinaries, NULL); checkErr(err);
-    FILE* fp = fopen(file_name, "w");
-    for (int i = 0; i < numDevices; i++) {
-        fwrite(programBinaries[i], 1, programBinarySize[i], fp);
+    FILE* fp = fopen(file_name, "wb");
+    if (fp) {
+        for (int i = 0; i < numDevices; i++) {
+            fwrite(programBinaries[i], 1, programBinarySize[i], fp);
+        }
+        fclose(fp);
     }
-    fclose(fp);
+    std::string exe_bin = get_exe_dir() + "/" + std::string(file_name);
+    FILE* fp_exe = fopen(exe_bin.c_str(), "wb");
+    if (fp_exe) {
+        for (int i = 0; i < numDevices; i++) {
+            fwrite(programBinaries[i], 1, programBinarySize[i], fp_exe);
+        }
+        fclose(fp_exe);
+    }
 }
 
 
 cl_program SetupBuildProgramWithBinary(cl_context context, cl_device_id* devices, const char* binary_file_name) {
     cl_int err;
     cl_int binary_status;
-    FILE* program_handle = fopen(binary_file_name, "r");
+    std::string resolved = resolve_opencl_path(binary_file_name);
+    FILE* program_handle = fopen(resolved.c_str(), "rb");
+    if (!program_handle) {
+        printf("\nError: Failed to open OpenCL binary file: %s\n", binary_file_name);
+        exit(-1);
+    }
     fseek(program_handle, 0, SEEK_END);
     size_t program_size = ftell(program_handle);
     rewind(program_handle);
     char* binary_buffer = (char*)malloc(program_size + 1);
-    fread(binary_buffer, sizeof(char), program_size, program_handle);
+    size_t nread = fread(binary_buffer, sizeof(char), program_size, program_handle);
+    (void)nread;
     binary_buffer[program_size] = '\0';
     fclose(program_handle);
     cl_program program_cl = clCreateProgramWithBinary(context, 1, devices, &program_size, (const unsigned char**)&binary_buffer, &binary_status, &err); checkErr(err);

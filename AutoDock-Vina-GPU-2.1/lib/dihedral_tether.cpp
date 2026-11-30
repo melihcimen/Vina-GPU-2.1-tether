@@ -6,17 +6,25 @@ fl eval_dihedral_tether_deriv(const std::vector<dihedral_restraint>& tethers,
 	fl total = 0;
 	VINA_FOR_IN(i, tethers) {
 		const dihedral_restraint& t = tethers[i];
-		if (t.torsion_index >= torsions.size()) continue; // out of range: ignore defensively
+		if (t.torsion_index >= torsions.size() || t.k <= 0) continue; // out of range or non-positive k: ignore defensively
+
+		// Enforce at most one dihedral restraint per torsion index.
+		bool duplicate = false;
+		for (sz j = 0; j < i; ++j) {
+			if (tethers[j].torsion_index == t.torsion_index) { duplicate = true; break; }
+		}
+		if (duplicate) continue;
 
 		// Wrapped angular deviation from the reference, in [-pi, pi].
 		// normalized_angle handles the +/-pi seam (same helper Vina uses for
 		// its own torsion increments), so a torsion at +179 deg and a ref of
 		// -179 deg are correctly 2 deg apart, not 358 deg.
+		fl tol = (t.tol > 0) ? t.tol : fl(0);
 		fl delta = normalized_angle(torsions[t.torsion_index] - t.ref);
 		fl ad = std::abs(delta);
-		if (ad <= t.tol) continue; // inside the flat bottom: no penalty, no gradient
+		if (ad <= tol) continue; // inside the flat bottom: no penalty, no gradient
 
-		fl excess = ad - t.tol;
+		fl excess = ad - tol;
 		total += t.k * excess * excess; // flat-bottom quadratic energy
 
 		// E = k*(|delta| - tol)^2

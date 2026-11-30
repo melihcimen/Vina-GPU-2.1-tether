@@ -175,6 +175,8 @@ struct tether_reference_atom {
 
 // Reads a tether file: one restraint per line, "atom x y z tol", '#' comments.
 std::vector<tether_restraint> read_tether_file(const std::string& filename, double global_k) {
+	if (!std::isfinite(global_k) || global_k < 0)
+		throw std::runtime_error("Tether force constant k must be finite and >= 0.");
 	std::ifstream in(filename.c_str());
 	if (!in)
 		throw std::runtime_error("Cannot open tether file: " + filename);
@@ -198,6 +200,12 @@ std::vector<tether_restraint> read_tether_file(const std::string& filename, doub
 		if (ss >> extra)
 			throw std::runtime_error("Too many fields on tether file line " + std::to_string(line_number)
 			                         + " (expected exactly 5: 'atom x y z tol'): " + line);
+		if (atom < 0)
+			throw std::runtime_error("Negative atom index on tether file line "
+			                         + std::to_string(line_number) + ": " + line);
+		if (!std::isfinite(tol) || tol < 0)
+			throw std::runtime_error("Negative or non-finite tol on tether file line "
+			                         + std::to_string(line_number) + ": " + line);
 		tether_restraint t;
 		t.atom = (sz)atom;
 		t.ref = vec(x, y, z);
@@ -213,6 +221,10 @@ std::vector<tether_restraint> read_tether_file(const std::string& filename, doub
 // (vina.cpp read_dihedral_tether_file); angles converted to radians for the model.
 std::vector<dihedral_restraint> read_dihedral_tether_file(const std::string& filename,
                                                           double global_k, double global_tol_deg) {
+	if (!std::isfinite(global_k) || global_k < 0)
+		throw std::runtime_error("Dihedral tether force constant k must be finite and >= 0.");
+	if (!std::isfinite(global_tol_deg) || global_tol_deg < 0 || global_tol_deg > 180.0)
+		throw std::runtime_error("Dihedral tether tolerance must be finite and in [0, 180] degrees.");
 	std::ifstream in(filename.c_str());
 	if (!in)
 		throw std::runtime_error("Cannot open dihedral tether file: " + filename);
@@ -231,10 +243,13 @@ std::vector<dihedral_restraint> read_dihedral_tether_file(const std::string& fil
 		if (!(ss >> torsion_index >> ref_deg))
 			throw std::runtime_error("Malformed dihedral tether file line " + std::to_string(line_number)
 			                         + " (expected 'torsion_index ref [tol]'): " + line);
+		if (torsion_index < 0)
+			throw std::runtime_error("Negative torsion_index on dihedral tether file line "
+			                         + std::to_string(line_number) + ": " + line);
 		double tol_deg = global_tol_deg;
 		std::string tok;
 		if (ss >> tok) {
-			try { tol_deg = std::stod(tok); }
+			try { size_t u_=0; tol_deg = std::stod(tok,&u_); if (u_!=tok.size()) throw std::invalid_argument("trailing characters"); }
 			catch (const std::exception&) {
 				throw std::runtime_error("Malformed tol on dihedral tether file line "
 				                         + std::to_string(line_number) + ": " + line);
@@ -244,6 +259,9 @@ std::vector<dihedral_restraint> read_dihedral_tether_file(const std::string& fil
 				throw std::runtime_error("Too many fields on dihedral tether file line " + std::to_string(line_number)
 				                         + " (expected at most 3: 'torsion_index ref [tol]'): " + line);
 		}
+		if (!std::isfinite(tol_deg) || tol_deg < 0 || tol_deg > 180.0)
+			throw std::runtime_error("tol must be in [0, 180] degrees on dihedral tether file line "
+			                         + std::to_string(line_number) + ": " + line);
 		dihedral_restraint t;
 		t.torsion_index = (sz)torsion_index;
 		t.ref = ref_deg * deg2rad;
@@ -320,7 +338,7 @@ std::vector<tether_reference_atom> read_tether_reference_file(const std::string&
 			std::string tok;
 			if (ss >> tok) {
 				try {
-					tol = std::stod(tok);
+					{ size_t u_=0; tol = std::stod(tok,&u_); if (u_!=tok.size()) throw std::invalid_argument("trailing characters"); }
 				} catch (const std::exception&) {
 					throw std::runtime_error("Malformed tol on tether reference file line "
 					                         + std::to_string(line_number) + ": " + raw);
@@ -330,6 +348,9 @@ std::vector<tether_reference_atom> read_tether_reference_file(const std::string&
 					throw std::runtime_error("Too many fields on tether reference file line "
 					                         + std::to_string(line_number)
 					                         + " (expected at most 4: 'x y z [tol]'): " + raw);
+				if (!std::isfinite(tol) || tol < 0)
+					throw std::runtime_error("Negative or non-finite tol on tether reference file line "
+					                         + std::to_string(line_number) + ": " + raw);
 			}
 			tether_reference_atom a;
 			a.pos = vec(x, y, z);
@@ -350,6 +371,17 @@ void add_tether_to_model(model& m, int atom, double x, double y, double z, doubl
 		    << m.num_movable_atoms() << " movable atoms).";
 		throw std::runtime_error(msg.str());
 	}
+	if (!std::isfinite(k) || k < 0)
+		throw std::runtime_error("Tether force constant k must be finite and >= 0.");
+	if (!std::isfinite(tol) || tol < 0)
+		throw std::runtime_error("Tether tolerance tol must be finite and >= 0.");
+	const std::vector<tether_restraint>& existing = m.tethers();
+	VINA_FOR_IN(i, existing) {
+		if (existing[i].atom == (sz)atom) {
+			throw std::runtime_error("Movable atom " + std::to_string(atom)
+			                         + " already has a position tether attached.");
+		}
+	}
 	tether_restraint t;
 	t.atom = (sz)atom;
 	t.ref = vec(x, y, z);
@@ -368,11 +400,21 @@ void add_tether_to_model(model& m, int atom, double x, double y, double z, doubl
 // The host model's movable-atom order is what main_procedure_cl.cpp copies into
 // m_cl, so these indices are directly valid device indices.
 void add_tethers_from_reference(model& m, const std::vector<tether_reference_atom>& refs,
-                                double k, double global_tol, int verbosity, double resolve_tol) {
+                                double k, double global_tol, int verbosity,
+                                double resolve_tol, double ambiguity_tol = 0.5) {
+	if (!std::isfinite(k) || k < 0)
+		throw std::runtime_error("Tether force constant k must be finite and >= 0.");
+	if (!std::isfinite(global_tol) || global_tol < 0)
+		throw std::runtime_error("Tether tolerance tol must be finite and >= 0.");
+	if (!std::isfinite(resolve_tol) || resolve_tol < 0)
+		throw std::runtime_error("Tether resolve tolerance must be finite and >= 0.");
+	if (!std::isfinite(ambiguity_tol) || ambiguity_tol < 0)
+		throw std::runtime_error("Tether ambiguity tolerance must be finite and >= 0.");
 	sz n = m.num_movable_atoms();
 	if (n == 0)
 		throw std::runtime_error("Cannot resolve tether reference: model has no movable atoms.");
 
+	std::vector<int> claimed_by(n, -1);
 	VINA_FOR_IN(r, refs) {
 		const vec& p = refs[r].pos;
 		// Nearest movable atom by INPUT coordinate; track second-nearest for ambiguity.
@@ -392,15 +434,22 @@ void add_tethers_from_reference(model& m, const std::vector<tether_reference_ato
 			    << ") has no movable ligand atom within " << resolve_tol << " A (nearest is " << best << " A away).";
 			throw std::runtime_error(msg.str());
 		}
-		if (second - best < 0.5) {
+		if (second - best < ambiguity_tol) {
 			std::ostringstream msg;
 			msg.setf(std::ios::fixed, std::ios::floatfield);
 			msg << std::setprecision(3)
 			    << "Tether reference atom " << (r + 1) << " at (" << p[0] << ", " << p[1] << ", " << p[2]
 			    << ") is ambiguous: nearest movable atom is " << best << " A away, second-nearest "
-			    << second << " A (within 0.5 A of each other).";
+			    << second << " A (within " << ambiguity_tol << " A of each other).";
 			throw std::runtime_error(msg.str());
 		}
+		if (claimed_by[best_i] >= 0) {
+			std::ostringstream msg;
+			msg << "Tether reference atom " << (r + 1) << " resolves to movable atom " << best_i
+			    << ", which is already tethered by reference atom " << (claimed_by[best_i] + 1) << ".";
+			throw std::runtime_error(msg.str());
+		}
+		claimed_by[best_i] = (int)r;
 		double tol = std::isnan(refs[r].tol) ? global_tol : refs[r].tol;
 		add_tether_to_model(m, (int)best_i, p[0], p[1], p[2], k, tol, verbosity);
 	}
@@ -429,9 +478,127 @@ std::string tether_remarks(const model& m) {
 	return r.str();
 }
 
+struct pose_tether_dev {
+	sz npos;
+	sz ndih;
+	sz nviol;
+	double sumviol_norm;
+	double penalty;
+	std::string remarks;
+};
+
+pose_tether_dev eval_pose_tether_dev(model& m, const conf& c, const std::string& rank_mode) {
+	pose_tether_dev res;
+	res.npos = 0;
+	res.ndih = 0;
+	res.nviol = 0;
+	res.sumviol_norm = 0.0;
+	res.penalty = 0.0;
+	if (!m.has_tethers() && !m.has_dihedral_tethers())
+		return res;
+
+	m.set(c);
+	const std::vector<tether_restraint>& ts = m.tethers();
+	const std::vector<dihedral_restraint>& dts = m.dihedral_tethers();
+	res.npos = ts.size();
+	res.ndih = dts.size();
+
+	std::ostringstream r;
+	r.setf(std::ios::fixed, std::ios::floatfield);
+	r.setf(std::ios::showpoint);
+
+	VINA_FOR_IN(i, ts) {
+		const tether_restraint& t = ts[i];
+		const vec pos = m.movable_coords(t.atom);
+		const double d = (pos - t.ref).norm();
+		const double tol = t.tol;
+		const double viol = (d > tol) ? (d - tol) : 0.0;
+		const double nviol = viol / std::max(tol, 1e-6);
+		if (viol > 0.0) ++res.nviol;
+		res.sumviol_norm += nviol;
+		res.penalty += t.k * viol * viol;
+		r << "REMARK TETHER DEV pos atom " << t.atom
+		  << " d " << std::setprecision(3) << d
+		  << " tol " << std::setprecision(3) << tol
+		  << " viol " << std::setprecision(3) << viol << "\n";
+	}
+
+	const double rad2deg = 180.0 / pi;
+	const sz n_tors = c.ligands.empty() ? 0 : c.ligands[0].torsions.size();
+	VINA_FOR_IN(j, dts) {
+		const dihedral_restraint& dt = dts[j];
+		const double theta = (dt.torsion_index < n_tors) ? double(c.ligands[0].torsions[dt.torsion_index]) : 0.0;
+		const double delta_rad = normalized_angle(theta - dt.ref);
+		const double ad_rad = std::abs(delta_rad);
+		const double tol_rad = dt.tol;
+		const double viol_rad = (ad_rad > tol_rad) ? (ad_rad - tol_rad) : 0.0;
+		const double nviol = viol_rad / std::max(tol_rad, 1e-6);
+		if (viol_rad > 0.0) ++res.nviol;
+		res.sumviol_norm += nviol;
+		res.penalty += dt.k * viol_rad * viol_rad;
+		r << "REMARK TETHER DEV dih tors " << dt.torsion_index
+		  << " delta_deg " << std::setprecision(2) << (delta_rad * rad2deg)
+		  << " tol_deg " << std::setprecision(2) << (tol_rad * rad2deg)
+		  << " viol_deg " << std::setprecision(2) << (viol_rad * rad2deg) << "\n";
+	}
+
+	r << "REMARK TETHER DEV total npos " << res.npos
+	  << " ndih " << res.ndih
+	  << " nviol " << res.nviol
+	  << " sumviol_norm " << std::setprecision(4) << res.sumviol_norm
+	  << " penalty " << std::setprecision(4) << res.penalty
+	  << " kpos " << std::setprecision(3) << (ts.empty() ? 0.0 : (double)ts[0].k)
+	  << " kdih " << std::setprecision(3) << (dts.empty() ? 0.0 : (double)dts[0].k)
+	  << " rank_mode " << rank_mode << "\n";
+	res.remarks = r.str();
+	return res;
+}
+
+std::string tether_dev_remarks(model& m, const conf& c, const std::string& rank_mode) {
+	if (!m.has_tethers() && !m.has_dihedral_tethers())
+		return std::string();
+	return eval_pose_tether_dev(m, c, rank_mode).remarks;
+}
+
+void rank_tethered_poses(model& m, output_container& out_cont, const std::string& rank_mode) {
+	if ((!m.has_tethers() && !m.has_dihedral_tethers()) || rank_mode == "clean" || out_cont.size() <= 1)
+		return;
+	std::vector<pose_tether_dev> devs(out_cont.size());
+	std::vector<sz> order(out_cont.size());
+	VINA_FOR_IN(i, out_cont) {
+		devs[i] = eval_pose_tether_dev(m, out_cont[i].c, rank_mode);
+		order[i] = i;
+	}
+	std::stable_sort(order.begin(), order.end(), [&](sz a, sz b) {
+		if (rank_mode == "penalized") {
+			const double pa = double(out_cont[a].e) + devs[a].penalty;
+			const double pb = double(out_cont[b].e) + devs[b].penalty;
+			if (pa != pb) return pa < pb;
+			return out_cont[a].e < out_cont[b].e;
+		}
+		if (rank_mode == "filtered") {
+			const bool oka = (devs[a].nviol == 0);
+			const bool okb = (devs[b].nviol == 0);
+			if (oka != okb) return oka;
+			return out_cont[a].e < out_cont[b].e;
+		}
+		if (rank_mode == "deviation") {
+			if (devs[a].nviol != devs[b].nviol) return devs[a].nviol < devs[b].nviol;
+			if (devs[a].sumviol_norm != devs[b].sumviol_norm) return devs[a].sumviol_norm < devs[b].sumviol_norm;
+			return out_cont[a].e < out_cont[b].e;
+		}
+		return out_cont[a].e < out_cont[b].e;
+	});
+	output_container sorted_out;
+	VINA_FOR_IN(k, order)
+		sorted_out.push_back(new output_type(out_cont[order[k]]));
+	out_cont.swap(sorted_out);
+}
+
 // Applies whichever tether source the user asked for to one parsed model.
 void apply_tethers(model& m, const std::string& tether_file, const std::string& tether_reference,
-                   double tether_k, double tether_tol, int verbosity, double tether_resolve_tol) {
+                   double tether_k, double tether_tol, int verbosity,
+                   double tether_resolve_tol, double tether_ambiguity_tol = 0.5) {
 	if (!tether_reference.empty()) {
 		std::vector<tether_reference_atom> refs = read_tether_reference_file(tether_reference);
 		if (refs.size() > MAX_NUM_OF_TETHERS) {
@@ -440,7 +607,7 @@ void apply_tethers(model& m, const std::string& tether_file, const std::string& 
 			    << MAX_NUM_OF_TETHERS << ".";
 			throw std::runtime_error(msg.str());
 		}
-		add_tethers_from_reference(m, refs, tether_k, tether_tol, verbosity, tether_resolve_tol);
+		add_tethers_from_reference(m, refs, tether_k, tether_tol, verbosity, tether_resolve_tol, tether_ambiguity_tol);
 	} else if (!tether_file.empty()) {
 		std::vector<tether_restraint> ts = read_tether_file(tether_file, tether_k);
 		if (ts.size() > MAX_NUM_OF_TETHERS) {
@@ -466,7 +633,8 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 	const std::string& out_name,
 	const vec& corner1, const vec& corner2,
 	const parallel_mc& par, fl energy_range, sz num_modes,
-	int seed, int verbosity, bool score_only, bool local_only, tee& log, const terms& t, const flv& weights) {
+	int seed, int verbosity, bool score_only, bool local_only, tee& log, const terms& t, const flv& weights,
+	const std::string& tether_rank = "clean") {
 	conf_size s = m.get_size();
 	conf c = m.get_initial_conf();
 	fl e = max_fl;
@@ -514,7 +682,7 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 		doing(verbosity, "Writing output", log);
 		output_container out_cont;
 		out_cont.push_back(new output_type(out));
-		std::vector<std::string> remarks(1, vina_remark(e, 0, 0));
+		std::vector<std::string> remarks(1, tether_remarks(m) + vina_remark(e, 0, 0) + tether_dev_remarks(m, out.c, tether_rank));
 		write_all_output(m, out_cont, 1, out_name, remarks); // how_many == 1
 		done(verbosity, log);
 	}
@@ -545,6 +713,7 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 
 		const fl out_min_rmsd = 1;
 		out_cont = remove_redundant(out_cont, out_min_rmsd);
+		rank_tethered_poses(m, out_cont, tether_rank);
 
 		done(verbosity, log);
 
@@ -575,7 +744,7 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 
 			// Prepend tether provenance (empty when nothing is tethered, so
 			// untethered output stays byte-identical to stock).
-			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub));
+			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub) + tether_dev_remarks(m, out_cont[i].c, tether_rank));
 			log.endl();
 		}
 		doing(verbosity, "Writing output", log);
@@ -596,7 +765,8 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 	const grid_dims& gd, int exhaustiveness,
 	const flv& weights,
 	int cpu, int seed, int verbosity, sz num_modes, fl energy_range, 
-	tee& log, int search_depth, int thread, std::string opencl_binary_path, std::vector<std::vector<std::string>> ligand_names, int rilc_bfgs) {
+	tee& log, int search_depth, int thread, std::string opencl_binary_path, std::vector<std::vector<std::string>> ligand_names, int rilc_bfgs,
+	const std::string& tether_rank = "clean") {
 
 	doing(verbosity, "Setting up the scoring function", log);
 
@@ -696,6 +866,7 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 
 		const fl out_min_rmsd = 1;
 		out_cont = remove_redundant(out_cont, out_min_rmsd);
+		rank_tethered_poses(m, out_cont, tether_rank);
 
 		done(verbosity, log);
 
@@ -726,7 +897,7 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 
 			// Prepend tether provenance (empty when nothing is tethered, so
 			// untethered output stays byte-identical to stock).
-			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub));
+			remarks.push_back(tether_remarks(m) + vina_remark(out_cont[i].e, lb, ub) + tether_dev_remarks(m, out_cont[i].c, tether_rank));
 			log.endl();
 		}
 		std::cout << "Writing ligand " << name_tmp2 << " output...";
@@ -860,6 +1031,7 @@ Thank you!\n";
 		int thread = 8000;
 		std::string ligand_directory, output_directory, opencl_binary_path;
 		std::string ref_dir;           // [--ligand_directory] per-ligand tether refs paired by filename stem
+		std::string dihedral_tether_dir; // [--ligand_directory] per-ligand dihedral tether files paired by stem
 		std::string screen_out_table;  // [--ligand_directory] CSV results table path
 		opencl_binary_path = ".";
 		int rilc_bfgs = 1;
@@ -877,16 +1049,19 @@ Thank you!\n";
 		double tether_k = 5.0;        // default force constant
 		double tether_tol = 0.5;      // default (global) tolerance (Angstrom)
 		double tether_resolve_tol = 0.3; // coordinate-resolution radius for --tether_reference (default 0.3 = unchanged)
+		double tether_ambiguity_tol = 0.5; // second-nearest ambiguity gap for --tether_reference (default 0.5 = unchanged)
 		std::string tether_file;      // multi-atom tether file; empty = not used
 		std::string tether_reference; // coordinate reference file (indices resolved internally); empty = not used
 		// dihedral (torsion-angle) tethering
 		std::string dihedral_tether_file; // path to dihedral tether file; empty = not used
 		double dihedral_tether_k = 5.0;   // default force constant (kcal/mol/rad^2)
 		double dihedral_tether_tol = 10.0;// default tolerance (degrees)
+		std::string tether_rank = "clean"; // clean | penalized | filtered | deviation
 
 		// --prepare_tether (non-docking scaffold-prep mode)
 		bool prepare_tether = false;
 		bool pt_strict = false;
+		double scaffold_min_frac = 0.7;
 		std::string pt_ref, pt_analog, pt_scaffold_mol2, pt_scaffold_smarts, pt_out_ligand, pt_out_ref;
 		// --prepare_tether --prepare_batch (STEP 3) + --cluster_ligands (STEP 1), non-docking
 		bool pt_batch = false;
@@ -905,7 +1080,7 @@ Thank you!\n";
 			("ligand", value<std::string>(&ligand_name), "ligand (PDBQT)")
 			("ligand_directory", value<std::string>(&ligand_directory), "ligand directory, if virtual screening is needed")
 			("output_directory", value<std::string>(&output_directory), "output directory, if virtual screening is needed")
-			("ref_dir", value<std::string>(&ref_dir), "[--ligand_directory] directory of <stem>_ref.txt tether references; each ligand is paired by filename stem (missing ref -> blind-docked, flagged). The tethered GPU screen.")
+			("ref_dir", value<std::string>(&ref_dir), "[--ligand_directory] directory of <stem>_ref.txt tether references; each ligand is paired by filename stem (missing ref -> blind-docked, flagged). The tethered GPU screen.")("dihedral_tether_dir", value<std::string>(&dihedral_tether_dir), "[--ligand_directory] directory of <stem>_dihedral.txt torsion-angle tether files; each ligand is paired by filename stem (missing file -> no dihedral tether for that ligand). CPU --screen parity.")
 			("out_table", value<std::string>(&screen_out_table), "[--ligand_directory] CSV results table (id,tethered,affinity,num_modes,status). The screen is resumable: a ligand whose <stem>_out.pdbqt already exists is skipped.")
 			("thread", value<int>(&thread), "the number of computing lanes in Vina-GPU")
 			("search_depth", value<int>(&search_depth), "the number of search depth in monte carlo")
@@ -955,10 +1130,12 @@ Thank you!\n";
 			("tether_tol", value<double>(&tether_tol)->default_value(0.5), "tether tolerance radius (Angstrom); no penalty within this distance. Global default for --tether_reference atoms.")
 			("tether_file", value<std::string>(&tether_file), "file with multiple tethers, one per line: 'atom x y z tol' (# comments allowed). Uses --tether_k as the global force constant.")
 			("tether_resolve_tol", value<double>(&tether_resolve_tol)->default_value(0.3), "[--tether_reference] coordinate-resolution radius (Angstrom): a reference atom must have an input-ligand atom within this distance to resolve. Default 0.3 (unchanged). Raise it if the input pose is slightly perturbed relative to the reference (e.g. re-perceived geometry).")
+			("tether_ambiguity_tol", value<double>(&tether_ambiguity_tol)->default_value(0.5), "[--tether_reference] minimum gap (Angstrom) between the nearest and second-nearest movable ligand atoms for an unambiguous coordinate resolution. Default 0.5.")
 			("tether_reference", value<std::string>(&tether_reference), "scaffold reference by COORDINATE (no indices): a plain 'x y z [tol]' list or a .pdb/.pdbqt (ATOM/HETATM coords). Each atom is resolved to the nearest input ligand atom internally. Uses --tether_k and --tether_tol as defaults. Mutually exclusive with --tether_file.")
 			("dihedral_tether_file", value<std::string>(&dihedral_tether_file), "file with dihedral (torsion-angle) tethers, one per line: 'torsion_index ref [tol]' with angles in DEGREES (# comments allowed). ref=0 holds a torsion at the input-pose conformation. Uses --dihedral_tether_k as the global force constant and --dihedral_tether_tol when a line omits tol.")
 			("dihedral_tether_k", value<double>(&dihedral_tether_k)->default_value(5.0), "dihedral tether force constant (kcal/mol/rad^2)")
 			("dihedral_tether_tol", value<double>(&dihedral_tether_tol)->default_value(10.0), "dihedral tether tolerance (degrees); no penalty within this angular deviation")
+			("tether_rank", value<std::string>(&tether_rank)->default_value("clean"), "tethered pose ranking mode: clean (default), penalized, filtered, deviation")
 			;
 		options_description prepare("Scaffold tether preparation (non-docking)");
 		prepare.add_options()
@@ -970,6 +1147,7 @@ Thank you!\n";
 			("out_ligand", value<std::string>(&pt_out_ligand), "[--prepare_tether] output path for the aligned analog (mol2)")
 			("out_ref", value<std::string>(&pt_out_ref), "[--prepare_tether] output path for the reference-coordinate file consumed by --tether_reference")
 			("scaffold_strict", bool_switch(&pt_strict), "[--prepare_tether] also require bond order/aromatic flag to match (default: element + connectivity)")
+			("scaffold_min_frac", value<double>(&scaffold_min_frac)->default_value(0.7), "[--prepare_tether] minimum connected scaffold-atom fraction for partial-core fallback when full match fails (default 0.7 in --prepare_batch to match --sim 0.7; 1.0 = exact match only)")
 			("prepare_batch", bool_switch(&pt_batch), "[--prepare_tether] batch mode: align every molecule in --analogs onto --ref, writing <id>.mol2 + <id>_ref.txt into --out_dir")
 			("analogs", value<std::string>(&pt_analogs), "[--prepare_tether --prepare_batch] multi-molecule mol2 of cluster members to align")
 			("out_dir", value<std::string>(&pt_out_dir), "[--prepare_tether --prepare_batch] output directory for aligned <id>.mol2 and <id>_ref.txt")
@@ -1037,6 +1215,12 @@ Thank you!\n";
 			std::cout << version_string << '\n';
 			return 0;
 		}
+		if (tether_rank != "clean" && tether_rank != "penalized" &&
+		    tether_rank != "filtered" && tether_rank != "deviation") {
+			std::cerr << "ERROR: invalid --tether_rank '" << tether_rank
+			          << "' (expected one of: clean, penalized, filtered, deviation).\n";
+			return 1;
+		}
 
 		// --prepare_tether is a non-docking mode: no receptor, no box, no GPU.
 		// Dispatch before any of the docking-input validation below.
@@ -1052,6 +1236,10 @@ Thank you!\n";
 			pt.batch = pt_batch;
 			pt.analogs_file = pt_analogs;
 			pt.out_dir = pt_out_dir;
+			pt.min_scaffold_frac = (pt_batch || !vm["scaffold_min_frac"].defaulted()) ? scaffold_min_frac : 1.0;
+			// Teshis, kullanicinin dock ederken kullanacagi esikleri kullanmali (§A4).
+			pt.resolve_tol       = tether_resolve_tol;
+			pt.ambiguity_tol     = tether_ambiguity_tol;
 			return pt_batch ? run_prepare_tether_batch(pt) : run_prepare_tether(pt);
 		}
 
@@ -1269,12 +1457,44 @@ Thank you!\n";
 				// Attach tethers now that the ligand is parsed: coordinate references
 				// resolve against the INPUT pose, and the resulting movable-atom
 				// indices are copied straight into the device tether table.
-				apply_tethers(ms.back(), tether_file, this_ref, tether_k, tether_tol, verbosity, tether_resolve_tol);
-				// Dihedral (torsion-angle) tethers: read the file, add to the model.
-				if (!dihedral_tether_file.empty()) {
+				apply_tethers(ms.back(), tether_file, this_ref, tether_k, tether_tol, verbosity, tether_resolve_tol, tether_ambiguity_tol);
+				// Dihedral (torsion-angle) tethers: read the file, validate bounds, add to the model.
+				// Per-ligand dihedral pairing, mirroring --ref_dir: <stem>_dihedral.txt.
+				// Closes the CPU --screen / GPU --ligand_directory asymmetry (gemini out-of-lane finding).
+				std::string this_dih = dihedral_tether_file;
+				if (!dihedral_tether_dir.empty()) {
+					std::string p2 = ligand_names[i][0];
+					std::string::size_type sl2 = p2.find_last_of("/\\");
+					std::string b2 = (sl2 == std::string::npos) ? p2 : p2.substr(sl2 + 1);
+					std::string::size_type dt2 = b2.rfind(".pdbqt");
+					std::string st2 = (dt2 == std::string::npos) ? b2 : b2.substr(0, dt2);
+					std::string cand2 = dihedral_tether_dir + "/" + st2 + "_dihedral.txt";
+					std::ifstream df(cand2.c_str());
+					if (df.good()) { this_dih = cand2; }
+					else { this_dih = ""; if (verbosity > 0) std::cout << "  [no-dih] no dihedral file for " << st2 << "\n"; }
+				}
+				if (!this_dih.empty()) {
 					std::vector<dihedral_restraint> dts =
-						read_dihedral_tether_file(dihedral_tether_file, dihedral_tether_k, dihedral_tether_tol);
+						read_dihedral_tether_file(this_dih, dihedral_tether_k, dihedral_tether_tol);
+					if (dts.size() > MAX_NUM_OF_DIHEDRAL_TETHERS) {
+						std::ostringstream msg;
+						msg << "Too many dihedral tethers (" << dts.size() << "); the GPU dihedral tether table holds at most "
+						    << MAX_NUM_OF_DIHEDRAL_TETHERS << ".";
+						throw std::runtime_error(msg.str());
+					}
+					conf_size cs = ms.back().get_size();
+					sz n_tors = cs.ligands.empty() ? 0 : cs.ligands[0];
 					for (size_t di = 0; di < dts.size(); ++di) {
+						if (dts[di].torsion_index >= n_tors) {
+							throw std::runtime_error("Dihedral tether torsion index " + std::to_string(dts[di].torsion_index)
+							                         + " out of range (ligand has " + std::to_string(n_tors) + " torsions).");
+						}
+						for (size_t dj = 0; dj < di; ++dj) {
+							if (dts[dj].torsion_index == dts[di].torsion_index) {
+								throw std::runtime_error("Torsion " + std::to_string(dts[di].torsion_index)
+								                         + " already has a dihedral tether attached.");
+							}
+						}
 						ms.back().add_dihedral_tether(dts[di]);
 						if (verbosity > 0)
 							std::cout << "Dihedral tether added: torsion " << dts[di].torsion_index
@@ -1283,7 +1503,7 @@ Thank you!\n";
 					}
 				}
 				out_names_valid.push_back(out_names[i]);
-				tethered_valid.push_back(ms.back().has_tethers() ? 1 : 0);
+				tethered_valid.push_back((ms.back().has_tethers() || ms.back().has_dihedral_tethers()) ? 1 : 0);
 			}
 			catch (parse_error& e) {
 				// The model may have been parsed before a later failure -- keep ms and
@@ -1315,7 +1535,7 @@ Thank you!\n";
 			score_only, local_only, randomize_only, false, // no_cache == false
 			gd, exhaustiveness,
 			weights,
-			cpu, seed, verbosity, max_modes_sz, energy_range, log, search_depth, thread, opencl_binary_path, ligand_names, rilc_bfgs);
+			cpu, seed, verbosity, max_modes_sz, energy_range, log, search_depth, thread, opencl_binary_path, ligand_names, rilc_bfgs, tether_rank);
 
 		// ---- Results table (id,tethered,affinity,num_modes,status) for the screen ----
 		// Written after docking by parsing each written pose (the batch writes all outputs); the

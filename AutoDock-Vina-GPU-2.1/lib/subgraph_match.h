@@ -90,4 +90,16 @@ std::vector<std::vector<int> > find_subgraph_matches(const query_graph& q,
 // is cheap even when no full match is possible.
 sz max_partial_match(const query_graph& q, const mol2_molecule& target, match_mode mode);
 
+// Finds the largest connected subset of query atoms that can be mapped injectively
+// to the target. All query bonds between selected atoms must match; extra target
+// bonds are allowed, just as in the full matcher. Returns up to 256 maximum-size
+// mappings (-1 marks omitted atoms) when the maximum reaches min_atoms.
+// matched_out holds the maximum even when it is below min_atoms. Throws if the
+// search-state limit is reached before completing the search.
+std::vector<std::vector<int> > find_partial_subgraph_matches(const query_graph& q,
+                                                             const mol2_molecule& target,
+                                                             match_mode mode,
+                                                             sz min_atoms,
+                                                             sz& matched_out);
+
 #endif

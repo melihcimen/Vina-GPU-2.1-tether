@@ -1335,6 +1335,14 @@ fl model::eval_deriv  (const precalculate& p, const igrid& ig, const vec& v, con
 	// calculate derivatives
 	ligands.derivative(coords, minus_forces, g.ligands);
 	flex   .derivative(coords, minus_forces, g.flex); // inflex forces are ignored
+	// DIHEDRAL TETHER: added after the torsion derivatives exist, so the HOST
+	// refinement (refine_structure -> quasi_newton -> eval_deriv) optimises the
+	// same restrained objective the device kernel searched under. Without this,
+	// the final pose is relaxed under an unrestrained objective and the torsion
+	// restraint is silently undone. (codex finding, 2026-11-15.)
+	if (!m_dihedral_tethers.empty() && !g.ligands.empty())
+		e += eval_dihedral_tether_deriv(m_dihedral_tethers,
+		                                c.ligands[0].torsions, g.ligands[0].torsions);
 	return e;
 }
 

@@ -5,10 +5,10 @@ from scipy import stats
 from statsmodels.stats.contingency_tables import mcnemar
 from statsmodels.stats.proportion import proportion_confint
 
-TMP="/home/melih/.claude/jobs/db59c8aa/tmp/m7_tmp"
+TMP="$HOME/.claude/jobs/db59c8aa/tmp/m7_tmp"
 scores=json.load(open(f"{TMP}/spyrmsd_scores.json"))
 DOCKFAIL={"2zq2","3wax","4y71","7c92"}
-runnable=[x for x in open("/home/melih/vinagpu_work/sweep/runnable.txt").read().split() if x not in DOCKFAIL]  # 35
+runnable=[x for x in open("$HOME/vinagpu_work/sweep/runnable.txt").read().split() if x not in DOCKFAIL]  # 35
 SEED16=["3upi","5gsp","5si4","8b1n","3fvn","7t2g","2r3f","3sx4","4o1z","5sg1","8ea7","8zyo",
         "2p8s","8p77","7gd7","4b82"]
 NEITHER4=["2p8s","8p77","7gd7","4b82"]; DISCR12=[x for x in SEED16 if x not in NEITHER4]

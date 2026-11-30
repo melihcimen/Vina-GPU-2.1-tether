@@ -15,10 +15,15 @@ static void jacobi_symmetric(double a[4][4], int n, double eval[4], double evec[
 	const int max_sweeps = 100;
 	for (int sweep = 0; sweep < max_sweeps; ++sweep) {
 		double off = 0.0;
-		for (int p = 0; p < n; ++p)
+		double diag_norm = 0.0;
+		for (int p = 0; p < n; ++p) {
+			diag_norm += std::fabs(a[p][p]);
 			for (int q = p + 1; q < n; ++q)
 				off += std::fabs(a[p][q]);
-		if (off < 1e-18)
+		}
+		double tol = 1e-15 * diag_norm;
+		if (tol < 1e-18) tol = 1e-18;
+		if (off <= tol)
 			break;
 
 		for (int p = 0; p < n; ++p) {

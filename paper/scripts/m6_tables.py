@@ -2,14 +2,14 @@
 # M6 STEP 4c: emit paper tables (CSV + markdown) from on-disk analysis JSON.
 import json, csv, os, statistics as st
 
-T="/home/melih/Vina-GPU-2.1/paper/tables"; os.makedirs(T,exist_ok=True)
-feat={r["id"]:r for r in json.load(open("/home/melih/.claude/jobs/db59c8aa/tmp/m5_tmp/features_full.json"))}
-var=json.load(open("/home/melih/.claude/jobs/db59c8aa/tmp/m6_tmp/figure_data.json"))
+T="$HOME/Vina-GPU-2.1/paper/tables"; os.makedirs(T,exist_ok=True)
+feat={r["id"]:r for r in json.load(open("$HOME/.claude/jobs/db59c8aa/tmp/m5_tmp/features_full.json"))}
+var=json.load(open("$HOME/.claude/jobs/db59c8aa/tmp/m6_tmp/figure_data.json"))
 SEEDS=var["seeds"]; QUAD=var["quad"]; VD=var["data"]
 
 def w(name, header, rows):
     with open(f"{T}/{name}.csv","w",newline="") as f:
-        cw=csv.writer(f); cw.writerow(header); cw.writerows(rows)
+        cw=csv.writer(f, lineterminator='\n'); cw.writerow(header); cw.writerows(rows)
     with open(f"{T}/{name}.md","w") as f:
         f.write("| "+" | ".join(header)+" |\n")
         f.write("|"+"|".join("---" for _ in header)+"|\n")

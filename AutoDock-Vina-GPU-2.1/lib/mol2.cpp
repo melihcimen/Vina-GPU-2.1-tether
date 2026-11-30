@@ -90,6 +90,8 @@ static mol2_molecule parse_mol2_block(const std::vector<std::string>& raw_lines)
 			double x, y, z;
 			if (!(ss >> a.id >> a.name >> x >> y >> z >> a.sybyl))
 				throw std::runtime_error("Malformed mol2 ATOM record: " + raw);
+			if (a.id < 1)
+				throw std::runtime_error("Invalid mol2 ATOM id (< 1): " + raw);
 			a.coord = vec(x, y, z);
 			a.element = element_from_sybyl(a.sybyl);
 			std::getline(ss, a.rest);               // remainder of the line (subst_id, charge, ...)
@@ -97,6 +99,7 @@ static mol2_molecule parse_mol2_block(const std::vector<std::string>& raw_lines)
 			a.raw_line = li;
 
 			if (a.id > max_id) max_id = a.id;
+			id_to_index.clear(); // rebuild lazily if ATOM and BOND sections are interleaved
 			mol.atoms.push_back(a);
 		} else if (section == SEC_BOND) {
 			// bond_id origin_atom_id target_atom_id bond_type
@@ -151,7 +154,21 @@ static std::vector<std::string> read_lines(const std::string& filename) {
 
 mol2_molecule read_mol2(const std::string& filename) {
 	try {
-		return parse_mol2_block(read_lines(filename));
+		std::vector<std::string> lines = read_lines(filename);
+		// Per mol2.h: if the file contains several @<TRIPOS>MOLECULE blocks,
+		// return only the first block (stopping right before the second header).
+		std::vector<std::string> first_block;
+		int mol_headers = 0;
+		for (sz i = 0; i < lines.size(); ++i) {
+			if (boost::algorithm::starts_with(
+			        boost::algorithm::trim_copy(lines[i]), "@<TRIPOS>MOLECULE")) {
+				++mol_headers;
+				if (mol_headers > 1)
+					break;
+			}
+			first_block.push_back(lines[i]);
+		}
+		return parse_mol2_block(first_block);
 	} catch (const std::runtime_error& e) {
 		// Re-throw with the filename attached (parse_mol2_block is filename-agnostic).
 		throw std::runtime_error(std::string(e.what()) + ": " + filename);

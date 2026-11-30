@@ -1,6 +1,7 @@
 #include "subgraph_match.h"
 
 #include <queue>
+#include <stdexcept>
 
 void query_graph::build_adjacency() {
 	adj.assign(atoms.size(), std::vector<std::pair<int, int> >());
@@ -45,8 +46,8 @@ static bool bond_compatible_strict(const query_bond& qb, const mol2_bond& tb) {
 // Whether a SMARTS bond predicate matches the mapped target bond. A target "am"
 // (amide) bond has order 1 and is not aromatic, so it counts as single. An "ar"
 // bond has aromatic == true.
-static bool bond_pred_matches(bond_pred pr, const mol2_bond& tb) {
-	switch (pr) {
+static bool bond_pred_matches(bond_pred bpred, const mol2_bond& tb) {
+	switch (bpred) {
 		case BPRED_ANY:                 return true;
 		case BPRED_SINGLE:              return !tb.aromatic && tb.order == 1;
 		case BPRED_DOUBLE:              return !tb.aromatic && tb.order == 2;
@@ -195,15 +196,21 @@ namespace {
 		std::vector<int>& mapping;      // query atom -> target atom (-1 = unassigned)
 		std::vector<char>& used_target; // target atom already used?
 		std::vector<std::vector<int> >& results;
+		long nodes;
+		long node_cap;
+		sz   result_cap;
 
 		matcher(const query_graph& q_, const mol2_molecule& t_, match_mode mode_,
 		        const target_props& props_, const std::vector<int>& order_,
 		        std::vector<int>& mapping_, std::vector<char>& used_target_,
 		        std::vector<std::vector<int> >& results_)
 			: q(q_), t(t_), mode(mode_), props(props_), order(order_), mapping(mapping_),
-			  used_target(used_target_), results(results_) {}
+			  used_target(used_target_), results(results_),
+			  nodes(0), node_cap(5000000), result_cap(4096) {}
 
 		void recurse(sz depth) {
+			if (nodes > node_cap || results.size() >= result_cap)
+				return;
 			if (depth == order.size()) {
 				results.push_back(mapping);
 				return;
@@ -212,17 +219,20 @@ namespace {
 			for (sz ta = 0; ta < t.atoms.size(); ++ta) {
 				if (!feasible_assignment(q, t, mode, props, mapping, used_target, qa, (int)ta))
 					continue;
+				++nodes;
 				mapping[qa] = (int)ta;
 				used_target[ta] = 1;
 				recurse(depth + 1);
 				mapping[qa] = -1;
 				used_target[ta] = 0;
+				if (nodes > node_cap || results.size() >= result_cap)
+					return;
 			}
 		}
 	};
 
-	// Bounded DFS recording the deepest consistently-mapped prefix of `order`.
-	struct partial_searcher {
+	// Cheap prefix diagnostic for callers that require an exact full match.
+	struct prefix_searcher {
 		const query_graph& q;
 		const mol2_molecule& t;
 		match_mode mode;
@@ -232,16 +242,16 @@ namespace {
 		std::vector<char>& used_target;
 		sz best;
 		long nodes;
-		long cap;
+		const long cap = 2000000;
 
-		partial_searcher(const query_graph& q_, const mol2_molecule& t_, match_mode mode_,
+		prefix_searcher(const query_graph& q_, const mol2_molecule& t_, match_mode mode_,
 		                 const target_props& props_, const std::vector<int>& order_,
 		                 std::vector<int>& mapping_, std::vector<char>& used_target_)
 			: q(q_), t(t_), mode(mode_), props(props_), order(order_), mapping(mapping_),
-			  used_target(used_target_), best(0), nodes(0), cap(2000000) {}
+			  used_target(used_target_), best(0), nodes(0) {}
 
 		void recurse(sz depth) {
-			if (depth > best) best = depth;
+			best = std::max(best, depth);
 			if (depth == order.size() || nodes > cap)
 				return;
 			int qa = order[depth];
@@ -256,6 +266,105 @@ namespace {
 				used_target[ta] = 0;
 				if (nodes > cap)
 					return;
+			}
+		}
+	};
+
+	// Each connected mapping is explored from its smallest mapped query index.
+	// At each step the first undecided neighbor is either mapped or excluded.
+	// Exclusion allows the search to continue around an incompatible atom.
+	struct connected_partial_searcher {
+		const query_graph& q;
+		const mol2_molecule& t;
+		match_mode mode;
+		const target_props& props;
+		const sz min_atoms;
+		std::vector<int> mapping;
+		std::vector<char> used_target;
+		std::vector<char> excluded;
+		std::vector<std::vector<int> > results;
+		sz best = 0;
+		sz nodes = 0;
+		const sz node_cap = 2000000;
+		const sz result_cap = 256;
+
+		connected_partial_searcher(const query_graph& query, const mol2_molecule& target,
+		                           match_mode match, const target_props& properties, sz minimum)
+			: q(query), t(target), mode(match), props(properties), min_atoms(minimum),
+			  mapping(q.atoms.size(), -1), used_target(t.atoms.size(), 0),
+			  excluded(q.atoms.size(), 0) {}
+
+		sz reachable(int root) const {
+			std::vector<char> seen = excluded;
+			std::vector<int> pending(1, root);
+			seen[root] = 1;
+			for (sz i = 0; i < pending.size(); ++i)
+				for (const auto& edge : q.adj[pending[i]])
+					if (!seen[edge.first]) {
+						seen[edge.first] = 1;
+						pending.push_back(edge.first);
+					}
+			return std::min(pending.size(), t.atoms.size());
+		}
+
+		void search(int root, sz size) {
+			if (++nodes > node_cap)
+				throw std::runtime_error("Connected partial-scaffold search exceeded its " +
+				                         std::to_string(node_cap) +
+				                         "-state limit (best so far: " + std::to_string(best) +
+				                         "/" + std::to_string(q.atoms.size()) + " atoms; maximum unproven).");
+			const sz bound = reachable(root);
+			if (bound < best || (bound == best && (best < min_atoms || results.size() == result_cap)))
+				return;
+
+			for (sz qa = root + 1; qa < q.atoms.size(); ++qa) {
+				if (excluded[qa] || mapping[qa] >= 0)
+					continue;
+				int mapped_neighbor = -1;
+				for (const auto& edge : q.adj[qa])
+					if (mapping[edge.first] >= 0) {
+						mapped_neighbor = mapping[edge.first];
+						break;
+					}
+				if (mapped_neighbor < 0)
+					continue;
+
+				for (const auto& edge : t.adj[mapped_neighbor]) {
+					const int ta = edge.first;
+					if (!feasible_assignment(q, t, mode, props, mapping, used_target, qa, ta))
+						continue;
+					mapping[qa] = ta;
+					used_target[ta] = 1;
+					search(root, size + 1);
+					mapping[qa] = -1;
+					used_target[ta] = 0;
+				}
+				excluded[qa] = 1;
+				search(root, size);
+				excluded[qa] = 0;
+				return;
+			}
+
+			if (size > best) {
+				best = size;
+				results.clear();
+			}
+			if (size == best && size >= min_atoms && results.size() < result_cap)
+				results.push_back(mapping);
+		}
+
+		void run() {
+			for (sz root = 0; root < q.atoms.size(); ++root) {
+				for (sz ta = 0; ta < t.atoms.size(); ++ta) {
+					if (!atom_matches(q.atoms[root], ta, t, props))
+						continue;
+					mapping[root] = ta;
+					used_target[ta] = 1;
+					search(root, 1);
+					mapping[root] = -1;
+					used_target[ta] = 0;
+				}
+				excluded[root] = 1;
 			}
 		}
 	};
@@ -286,7 +395,19 @@ sz max_partial_match(const query_graph& q, const mol2_molecule& target, match_mo
 	std::vector<int> mapping(q.atoms.size(), -1);
 	std::vector<char> used_target(target.atoms.size(), 0);
 
-	partial_searcher ps(q, target, mode, props, order, mapping, used_target);
+	prefix_searcher ps(q, target, mode, props, order, mapping, used_target);
 	ps.recurse(0);
 	return ps.best;
+}
+
+std::vector<std::vector<int> > find_partial_subgraph_matches(const query_graph& q,
+                                                             const mol2_molecule& target,
+                                                             match_mode mode,
+                                                             sz min_atoms,
+                                                             sz& matched_out) {
+	target_props props = compute_target_props(target);
+	connected_partial_searcher search(q, target, mode, props, min_atoms);
+	search.run();
+	matched_out = search.best;
+	return std::move(search.results);
 }

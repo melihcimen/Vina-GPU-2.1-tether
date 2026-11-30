@@ -57,7 +57,7 @@ void print_process() {
 
 std::vector<output_type> cl_to_vina(output_type_cl result_ptr[], 
 									ligand_atom_coords_cl result_coords_ptr[],
-									int thread, int lig_torsion_size) 
+									int thread, int lig_torsion_size, int n_movable_atoms) 
 {
 	std::vector<output_type> results_vina;
 	int num_atoms;
@@ -75,9 +75,15 @@ std::vector<output_type> cl_to_vina(output_type_cl result_ptr[],
 		// torsion
 		for (int j = 0; j < lig_torsion_size; j++)tmp_vina.c.ligands[0].torsions.push_back(tmp.lig_torsion[j]);
 		// coords
-		for (int j = 0; j < MAX_NUM_OF_ATOMS; j++) {
+		// Use the real movable-atom count, not the zero sentinel. The device leaves unused
+		// yuvalari (0,0,0) ile dolduruyor, ama gercek bir agir atom tam olarak reseptor
+		// orijinine dusebilir; eski sentinel onu atiyor ve asagidaki sayim denetimi
+		// "atom coords not match!" firlatip tum kosuyu dusuruyordu. (gemini serit disi bulgusu.)
+		const int n_real = (n_movable_atoms > 0 && n_movable_atoms <= MAX_NUM_OF_ATOMS)
+		                   ? n_movable_atoms : MAX_NUM_OF_ATOMS;
+		for (int j = 0; j < n_real; j++) {
 			vec v_tmp(tmp_coords.coords[j][0], tmp_coords.coords[j][1], tmp_coords.coords[j][2]);
-			if ((v_tmp[0] != 0 || v_tmp[1] != 0) || (v_tmp[2] != 0)) tmp_vina.coords.push_back(v_tmp);
+			tmp_vina.coords.push_back(v_tmp);
 		}
 		results_vina.push_back(tmp_vina);
 		if (i == 0)num_atoms = tmp_vina.coords.size();
@@ -662,7 +668,8 @@ void main_procedure_cl(cache& c, const std::vector<model>& ms,  const precalcula
 		clFinish(queue);
 
 		std::vector<output_type> result_vina = cl_to_vina(result_ptrs[ligand_count], result_coords_ptrs[ligand_count],
-			par.mc.thread, torsion_sizes[ligand_count]);
+			par.mc.thread, torsion_sizes[ligand_count],
+																			  (int)ms[ligand_count].num_movable_atoms());
 		// if empty, something goes wrong in the device part
 		if (result_vina.size() == 0) {
 			status = ABORT;
