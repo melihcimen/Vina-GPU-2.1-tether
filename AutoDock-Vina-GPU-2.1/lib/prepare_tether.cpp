@@ -86,7 +86,7 @@ static mol2_molecule drop_hydrogens(const mol2_molecule& m) {
 // Aligns one analog onto ref_scaffold over `query` (lowest-RMSD symmetric match,
 // falling back to connected partial-scaffold match when min_scaffold_frac < 1.0)
 // and writes the aligned mol2 + reference-coord file. Returns true on success.
-// Cozumleme ongorusu satiri: hangi uyenin referansi dock zamaninda cozulmez.
+// Also emits the resolution forecast: which member's reference will not resolve at dock time.
 // PDBQT UNITED-ATOM CANDIDATE SET.
 // The engine (vina.cpp:867-908) resolves a reference coordinate against ALL
 // movable atoms in the range `0 .. num_movable_atoms`. PDBQT is a united-atom
@@ -149,16 +149,16 @@ static bool pt_is_movable_candidate(const mol2_molecule& m, sz j) {
 
 struct pt_resolve_row {
 	std::string id;
-	fl worst_d1;     // en kotu referans atomunun en yakin hareketli ligand atomuna mesafesi
-	fl min_margin;   // en kucuk (d2 - d1): bu, --tether_ambiguity_tol'un baktigi ayrim
+	fl worst_d1;     // distance from the worst reference atom to its nearest movable ligand atom
+	fl min_margin;   // smallest (d2 - d1); this is the separation --tether_ambiguity_tol looks at
 	// min_margin == 0 USED TO REPRESENT TWO DIFFERENT STATES WITH ONE VALUE:
 	//   (a) only one candidate atom, d2 was never assigned -> NO ambiguity
 	//   (b) d1 == d2 (two coincident or equidistant atoms)  -> MAXIMAL ambiguity
 	// The `r.min_margin > 0` guard below therefore silenced (b) as well. The two
 	// states now carry a separate flag.
 	bool margin_valid;
-	bool nearest_is_h;   // cozumlenen atom polar hidrojen: motor kisiti H'ye baglar
-	std::string worst_atom, margin_a, margin_b;   // uyariyi denetlenebilir kilar
+	bool nearest_is_h;   // resolved atom is a polar hydrogen: the engine ties the restraint to H
+	std::string worst_atom, margin_a, margin_b;   // makes the warning auditable
 	pt_resolve_row(const std::string& i, fl w, fl m, bool mv, bool nh,
 	               const std::string& wa, const std::string& ma, const std::string& mb)
 	    : id(i), worst_d1(w), min_margin(m), margin_valid(mv), nearest_is_h(nh),
@@ -196,7 +196,7 @@ struct pt_resolve_row {
 // remaining 92 analogs keep the same selection, and none degrades. The
 // discrimination is not at noise level: the context score goes 5.01 -> 0.77 and
 // 4.72 -> 0.63, about sevenfold.
-static const fl PT_SYM_EPS = 0.1;   // "cekirdek RMSD'si ayirt edemiyor" bandi (A)
+static const fl PT_SYM_EPS = 0.1;   // band within which scaffold RMSD cannot discriminate (A)
 
 static std::vector<vec> pt_heavy_coords(const mol2_molecule& m) {
 	std::vector<vec> out;
@@ -237,11 +237,16 @@ static fl pt_chamfer(const std::vector<vec>& A, const std::vector<vec>& B) {
 }
 
 struct pt_match_choice {
-	sz idx;                   // secilen eslesme
+	sz idx;                   // the chosen match
 	rigid_transform tf;
-	std::vector<vec> rs;      // secilen eslesmenin referans koordinatlari
-	fl rmsd;                  // secilen eslesmenin cekirdek RMSD'si
-
+	std::vector<vec> rs;      // reference coordinates of the chosen match
+	fl rmsd;                  // scaffold RMSD of the chosen match
+	sz rmsd_idx;              // what scaffold RMSD ALONE would have chosen (the old rule)
+	fl rmsd_best;             // smallest scaffold RMSD
+	sz band;                  // number of candidates inside the PT_SYM_EPS band
+	fl ctx_best, ctx_second;  // best and second-best context score
+	bool gate_used;           // did the context gate decide (band > 1)
+	bool changed;             // did the gate CHANGE what the old rule would have picked
 	pt_match_choice() : idx(0), rmsd(0), rmsd_idx(0), rmsd_best(0), band(0),
 	                    ctx_best(0), ctx_second(0), gate_used(false), changed(false) {}
 };
@@ -279,7 +284,7 @@ static pt_match_choice pt_pick_scaffold_match(const mol2_molecule& analog,
 	for (sz m = 0; m < mB.size(); ++m)
 		if (rr[m] <= best + PT_SYM_EPS) band.push_back(m);
 	ch.band = band.size();
-	if (band.size() < 2 || ref_heavy.empty()) return ch;   // ayirt edilebiliyor
+	if (band.size() < 2 || ref_heavy.empty()) return ch;   // RMSD already discriminates
 
 	ch.gate_used = true;
 	fl c1 = max_fl, c2 = max_fl;
@@ -426,7 +431,7 @@ int run_prepare_tether(const prepare_tether_options& opt) {
 		}
 
 		// Selection happens in the SHARED function (batch mode calls the same one):
-		// cekirdek RMSD'si adaylari ayirt edemiyorsa baglam kapisi karar verir.
+		// When scaffold RMSD cannot separate the candidates, the context gate decides.
 		const pt_match_choice ch = pt_pick_scaffold_match(analog, ref_scaffold,
 		                                                  pt_heavy_coords(ref), matchesB);
 		const fl best_rmsd = ch.rmsd;
@@ -471,6 +476,30 @@ int run_prepare_tether(const prepare_tether_options& opt) {
 		refout << std::fixed << std::setprecision(3);
 		for (sz i = 0; i < best_ref_scaffold.size(); ++i)
 			refout << best_ref_scaffold[i][0] << " " << best_ref_scaffold[i][1] << " " << best_ref_scaffold[i][2] << "\n";
+		{   // atom-indexed anchor file; the rationale is in the same block on the batch path
+			std::string out_match = opt.out_ref;
+			const std::string suf = "_ref.txt";
+			if (out_match.size() >= suf.size()
+			    && out_match.compare(out_match.size() - suf.size(), suf.size(), suf) == 0)
+				out_match.replace(out_match.size() - suf.size(), suf.size(), "_match.txt");
+			else
+				out_match += ".match.txt";
+			std::ofstream mout(out_match.c_str());
+			if (mout) {
+				const std::vector<int>& bm = matchesB[ch.idx];
+				mout << "# query_index analog_mol2_atom_index ref_x ref_y ref_z\n";
+				mout << "# generated by 'vina --prepare_tether' (atom-index anchors)\n";
+				mout << std::fixed << std::setprecision(3);
+				sz j = 0;
+				for (sz i = 0; i < bm.size(); ++i) {
+					if (bm[i] < 0) continue;
+					if (j >= best_ref_scaffold.size()) break;
+					mout << i << " " << bm[i] << " " << best_ref_scaffold[j][0] << " "
+					     << best_ref_scaffold[j][1] << " " << best_ref_scaffold[j][2] << "\n";
+					++j;
+				}
+			}
+		}
 
 		std::cout << "  wrote aligned analog   -> " << opt.out_ligand << "\n";
 		std::cout << "  wrote reference coords -> " << opt.out_ref
@@ -585,6 +614,49 @@ static bool pt_align_one(const std::vector<vec>& ref_scaffold,
 	for (sz i = 0; i < best_rs.size(); ++i)
 		refout << best_rs[i][0] << " " << best_rs[i][1] << " " << best_rs[i][2] << "\n";
 	rmsd_out = best;
+
+	// ---- ATOM-INDEXED ANCHOR FILE ------------------------------------------
+	// Why it exists: `_ref.txt` carries COORDINATES only, and at dock time the
+	// engine maps each coordinate to the nearest movable ligand atom BY PROXIMITY
+	// (--tether_resolve_tol, 0.3 A by default). When the input conformer is the
+	// bound conformer the anchor already sits on an atom and this works. In
+	// prospective use, where the conformer is generated from SMILES, a flexible
+	// scaffold leaves a Kabsch residual of 1-2 A, no atom falls inside the
+	// tolerance, and docking NEVER STARTS: measured, 60 of 63 analogs with a
+	// flexible scaffold are refused.
+	// The correspondence is ALREADY known here, at prep time, from the graph
+	// subgraph match. This file writes it out. The engine's `--tether_file` path
+	// takes atom indices and performs no proximity search at all.
+	// The index written is the 0-based index IN THE ANALOG'S MOL2 ORDER. Vina's own
+	// movable-atom numbering is DIFFERENT, because it is built from the PDBQT
+	// torsion tree, and it cannot be known here; the surrounding driver script
+	// converts mol2 index to Vina index using the mapping the engine prints itself.
+	// Line format:  query_index  analog_mol2_atom_index  ref_x ref_y ref_z
+	// Line ORDER and SUBSET are identical to `_ref.txt` (the match[i] >= 0 entries).
+	{
+		std::string out_match = out_ref;
+		const std::string suf = "_ref.txt";
+		if (out_match.size() >= suf.size()
+		    && out_match.compare(out_match.size() - suf.size(), suf.size(), suf) == 0)
+			out_match.replace(out_match.size() - suf.size(), suf.size(), "_match.txt");
+		else
+			out_match += ".match.txt";
+		std::ofstream mout(out_match.c_str());
+		if (mout) {
+			const std::vector<int>& bm = mB[ch.idx];
+			mout << "# query_index analog_mol2_atom_index ref_x ref_y ref_z\n";
+			mout << "# generated by 'vina --prepare_tether --batch' (atom-index anchors)\n";
+			mout << std::fixed << std::setprecision(3);
+			sz j = 0;
+			for (sz i = 0; i < bm.size(); ++i) {
+				if (bm[i] < 0) continue;
+				if (j >= best_rs.size()) break;
+				mout << i << " " << bm[i] << " "
+				     << best_rs[j][0] << " " << best_rs[j][1] << " " << best_rs[j][2] << "\n";
+				++j;
+			}
+		}
+	}
 
 	// RESOLUTION FORECAST. At dock time the engine maps every reference coordinate
 	// to its nearest MOVABLE ligand atom and refuses that atom if the distance
@@ -728,8 +800,8 @@ int run_prepare_tether_batch(const prepare_tether_options& opt) {
 				if (matched_atoms < query.atoms.size())
 					std::cout << " (partial " << matched_atoms << "/" << query.atoms.size() << ")";
 				std::cout << "  -> " << id << ".mol2, " << id << "_ref.txt\n";
-				// SIMETRI KAPISI RAPORU. Sessiz kalmak bu kusurun ta kendisiydi: eski arac
-				// keyfi secimini `[ok] scaffold RMSD 0.0056 A` diye bildiriyordu.
+				// SYMMETRY GATE REPORT. Staying silent was the defect itself: the old tool
+				// reported its arbitrary choice as `[ok] scaffold RMSD 0.0056 A`.
 				if (choice.gate_used && choice.changed)
 					std::cout << std::fixed << std::setprecision(4)
 					          << "  [sym]  " << id << "  symmetric scaffold: " << choice.band
@@ -746,10 +818,10 @@ int run_prepare_tether_batch(const prepare_tether_options& opt) {
 		}
 		std::cout << "batch done: " << ok << " aligned, " << fail << " skipped, of "
 		          << analogs.size() << " members.\n";
-		// AYKIRI HIZALAMA UYARISI. Mutlak bir esik ise yaramaz: iyi bir parti 0.03 A
-		// civarinda, zayif bir parti 0.3 A civarinda olabilir. Olcut parti ICINDEKI
-		// orandir -- medyanin 5 katindan fazla VE 0.20 A'dan buyuk. Ikinci kosul,
-		// medyani cok kucuk olan bir partide zararsiz bir uyenin bayraklanmasini onler.
+		// OUTLIER ALIGNMENT WARNING. An absolute threshold is no use here: a good batch
+		// sits around 0.03 A and a weak one around 0.3 A. The criterion is the ratio
+		// WITHIN the batch, more than 5 times the median AND above 0.20 A. The second
+		// condition stops a harmless member being flagged in a batch with a tiny median.
 		if (ok >= 3) {
 			std::vector<fl> srt = batch_rmsd;
 			std::sort(srt.begin(), srt.end());
@@ -788,7 +860,7 @@ int run_prepare_tether_batch(const prepare_tether_options& opt) {
 		// The thresholds are the USER's values, or the engine defaults (0.3 / 0.5).
 		{
 			// Thresholds are the USER's values, falling back to the engine defaults.
-			// Sabit 0.3/0.5 tutmak, bayragi sessizce yok saymak demekti (§A4).
+			// Hard-coding 0.3/0.5 here would silently ignore the flags the user passed.
 			const fl DEF_RESOLVE = opt.resolve_tol, DEF_AMBIG = opt.ambiguity_tol;
 			bool hdr = false;
 			for (sz k = 0; k < resolve_rows.size(); ++k) {
@@ -819,8 +891,8 @@ int run_prepare_tether_batch(const prepare_tether_options& opt) {
 						std::cout << " (" << r.margin_a << " vs " << r.margin_b << ")";
 				}
 				std::cout << "\n";
-				// Polar hidrojene cozumleme SESSIZ bir hatadir: motor reddetmez,
-				// kisiti H'ye baglar. Kullanicinin bunu gormesi gerekir.
+				// Resolving onto a polar hydrogen is a SILENT error: the engine does not
+				// refuse, it ties the restraint to the H. The user has to be told.
 				if (r.nearest_is_h)
 					std::cout << "      -> RESOLVES ONTO A POLAR HYDROGEN: the engine tethers the nearest\n"
 					             "         MOVABLE atom, and PDBQT keeps polar H (type HD) movable. The\n"
