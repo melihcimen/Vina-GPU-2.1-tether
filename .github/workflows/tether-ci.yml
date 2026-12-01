@@ -1,0 +1,39 @@
+# Compiles the OpenCL engine on every push. No GPU is needed to build it: the kernels are
+# compiled at run time, so a runner without a device still catches source-level breakage.
+#
+# This exists because of a specific mistake. A script that edited comments across all
+# three engine repositories deleted six struct field declarations in prepare_tether.cpp,
+# and only the CPU engine was rebuilt afterwards, so the break went unnoticed until an
+# external reviewer pointed it out. A build on every push is the cheapest guard against it.
+name: build
+
+on:
+  push:
+    branches: [vs-screen]
+  pull_request:
+    branches: [vs-screen]
+  workflow_dispatch:
+
+jobs:
+  opencl-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Boost and the OpenCL headers and loader
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libboost-all-dev opencl-headers ocl-icd-opencl-dev
+
+      - name: Record the toolchain
+        run: |
+          g++ --version | head -1
+          make --version | head -1
+
+      # `make source` is the first-build target the README documents.
+      - name: Build
+        working-directory: AutoDock-Vina-GPU-2.1
+        run: |
+          make source
+          ls -l AutoDock-Vina-GPU-2-1
+          ./AutoDock-Vina-GPU-2-1 --version
