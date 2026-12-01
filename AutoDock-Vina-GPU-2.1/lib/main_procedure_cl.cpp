@@ -76,9 +76,9 @@ std::vector<output_type> cl_to_vina(output_type_cl result_ptr[],
 		for (int j = 0; j < lig_torsion_size; j++)tmp_vina.c.ligands[0].torsions.push_back(tmp.lig_torsion[j]);
 		// coords
 		// Use the real movable-atom count, not the zero sentinel. The device leaves unused
-		// yuvalari (0,0,0) ile dolduruyor, ama gercek bir agir atom tam olarak reseptor
-		// orijinine dusebilir; eski sentinel onu atiyor ve asagidaki sayim denetimi
-		// "atom coords not match!" firlatip tum kosuyu dusuruyordu. (gemini serit disi bulgusu.)
+		// pads the slots with (0,0,0), but a real heavy atom can sit exactly on the
+		// receptor origin; the old sentinel discarded it, and the count check below
+		// then threw "atom coords not match!" and dropped the whole run.
 		const int n_real = (n_movable_atoms > 0 && n_movable_atoms <= MAX_NUM_OF_ATOMS)
 		                   ? n_movable_atoms : MAX_NUM_OF_ATOMS;
 		for (int j = 0; j < n_real; j++) {

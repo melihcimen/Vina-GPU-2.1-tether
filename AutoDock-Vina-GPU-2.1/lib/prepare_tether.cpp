@@ -274,7 +274,7 @@ static pt_match_choice pt_pick_scaffold_match(const mol2_molecule& analog,
 		for (sz i = 0; i < bs.size(); ++i) moved.push_back(tfs[m].apply(bs[i]));
 		rr[m] = point_set_rmsd(moved, rs);
 		rss[m] = rs;
-		if (rr[m] < best) { best = rr[m]; best_i = m; }   // eski kural: ILK minimum
+		if (rr[m] < best) { best = rr[m]; best_i = m; }   // the old rule: the FIRST minimum
 	}
 	ch.rmsd_idx = best_i; ch.rmsd_best = best;
 	ch.idx = best_i; ch.tf = tfs[best_i]; ch.rs = rss[best_i]; ch.rmsd = rr[best_i];
@@ -304,7 +304,7 @@ static pt_match_choice pt_pick_scaffold_match(const mol2_molecule& analog,
 			sub.push_back(tfs[m].apply(analog.atoms[i].coord));
 		}
 		const fl c = pt_chamfer(sub, ref_heavy);
-		if (c < c1) { c2 = c1; c1 = c; pick = m; }      // esitlikte ILK aday kalir
+		if (c < c1) { c2 = c1; c1 = c; pick = m; }      // on a tie the FIRST candidate stays
 		else if (c < c2) { c2 = c; }
 	}
 	ch.ctx_best = c1; ch.ctx_second = c2;
@@ -676,7 +676,7 @@ static bool pt_align_one(const std::vector<vec>& ref_scaffold,
 			fl d1 = max_fl, d2 = max_fl;
 			sz j1 = NONE, j2 = NONE;
 			for (sz j = 0; j < analog.atoms.size(); ++j) {
-				if (!pt_is_movable_candidate(analog, j)) continue;   // motorun gordugu kume
+				if (!pt_is_movable_candidate(analog, j)) continue;   // the set the engine sees
 				fl dx = analog.atoms[j].coord[0] - best_rs[i][0];
 				fl dy = analog.atoms[j].coord[1] - best_rs[i][1];
 				fl dz = analog.atoms[j].coord[2] - best_rs[i][2];
@@ -866,15 +866,15 @@ int run_prepare_tether_batch(const prepare_tether_options& opt) {
 			for (sz k = 0; k < resolve_rows.size(); ++k) {
 				const pt_resolve_row& r = resolve_rows[k];
 				bool tight = (r.worst_d1 > DEF_RESOLVE);
-				// `r.min_margin > 0` DEGIL: d1 == d2 (ust uste binmis iki aday, pay
-				// 0.000 A) olabilecek en yuksek belirsizlikti ve o bekci onu
-				// susturuyordu. Artik "d2 atandi mi" ayri bayrakta tasiniyor.
+				// NOT `r.min_margin > 0`: d1 == d2, two coincident candidates with a
+				// margin of 0.000 A, is the highest possible ambiguity, and that guard
+				// silenced exactly that case. Whether d2 was assigned is now a separate flag.
 				bool ambig = (r.margin_valid && r.min_margin < DEF_AMBIG);
 				if (!tight && !ambig && !r.nearest_is_h) continue;
 				if (!hdr) {
-					// Basligin, UYGULANAN esigi soylemesi gerekir. Eskiden "at the
-					// default" yazip her zaman 0.3 basiyordu; kullanici 0.50 verse
-					// bile metin 0.3 diyordu (§A4).
+					// The header has to state the threshold that was APPLIED. It used to
+					// say "at the default" and print 0.3 unconditionally, so a user who
+					// passed 0.50 still read 0.3.
 					std::cout << "\nNOTE: reference(s) that will not resolve at"
 					          << (std::fabs(DEF_RESOLVE - 0.3) < 1e-9 ? " the default" : " your")
 					          << " --tether_resolve_tol (" << std::fixed << std::setprecision(2)

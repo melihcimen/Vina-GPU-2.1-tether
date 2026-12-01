@@ -28,18 +28,18 @@ struct prepare_tether_options {
 	std::string out_dir;           // output directory for <id>.mol2 + <id>_ref.txt (batch)
 	double      min_scaffold_frac; // minimum connected query-atom fraction when full match fails (default 0.7 in batch, 1.0 in single-pair)
 
-	// COZUMLEME ESIKLERI. Teshis bunlari KULLANICININ verdigi degerlerle yapmali.
-	// 25 Kasim denetimine kadar prepare_tether.cpp 0.3 / 0.5'i SABIT tutuyordu ve
-	// `--prepare_tether --prepare_batch ... --tether_resolve_tol 0.50` komutunda bayrak
-	// hata vermeden kabul edilip SESSIZCE yok sayiliyordu: arac, kullanici zaten 0.50
-	// gecmisken "varsayilan 0.3'te cozulmez, --tether_resolve_tol 0.50 gec" diye
-	// uyariyordu (codex/BULGULAR.md §A4).
-	// SADECE TESHISI etkiler. Yazilan dosyalar -- hizalanmis analog ve `_ref.txt` --
-	// bu esiklerden BAGIMSIZ kalir (hizalama Kabsch, referans koordinatlari eslesmeden
-	// gelir; esikler yalnizca asagidaki uyari blogunda okunur). Bu onemli: benchmark
-	// `sweep.sh` SHARES one prep directory across five tolerance values, and that
-	// paylasim gecerli kalmali.
-	double      resolve_tol;       // --tether_resolve_tol (motor varsayilani 0.3)
+	// RESOLUTION THRESHOLDS. The diagnostic has to use the values the USER passed.
+	// Until an audit found it, prepare_tether.cpp held 0.3 and 0.5 FIXED, so in
+	// `--prepare_tether --prepare_batch ... --tether_resolve_tol 0.50` the flag was
+	// accepted without error and then SILENTLY ignored: the tool told a user who had
+	// already passed 0.50 that the reference "will not resolve at the default 0.3, pass
+	// --tether_resolve_tol 0.50".
+	// These affect the DIAGNOSTIC ONLY. The files that get written, the aligned analog
+	// and `_ref.txt`, are INDEPENDENT of them: the alignment is Kabsch and the reference
+	// coordinates come from the match, and the thresholds are read only by the warning
+	// block below. That matters because the benchmark's `sweep.sh` SHARES one prep
+	// directory across five tolerance values, and that sharing has to stay valid.
+	double      resolve_tol;       // --tether_resolve_tol (engine default 0.3)
 	double      ambiguity_tol;     // --tether_ambiguity_tol (motor varsayilani 0.5)
 
 	prepare_tether_options()

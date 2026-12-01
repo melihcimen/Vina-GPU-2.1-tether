@@ -560,9 +560,12 @@ std::string tether_dev_remarks(model& m, const conf& c, const std::string& rank_
 	return eval_pose_tether_dev(m, c, rank_mode).remarks;
 }
 
-void rank_tethered_poses(model& m, output_container& out_cont, const std::string& rank_mode) {
+// Returns true when it actually reordered out_cont. The caller needs to know: a
+// reordered container breaks the assumption that out_cont[0] is the lowest-energy
+// pose, which the output loop's energy window depends on.
+bool rank_tethered_poses(model& m, output_container& out_cont, const std::string& rank_mode) {
 	if ((!m.has_tethers() && !m.has_dihedral_tethers()) || rank_mode == "clean" || out_cont.size() <= 1)
-		return;
+		return false;
 	std::vector<pose_tether_dev> devs(out_cont.size());
 	std::vector<sz> order(out_cont.size());
 	VINA_FOR_IN(i, out_cont) {
@@ -593,6 +596,7 @@ void rank_tethered_poses(model& m, output_container& out_cont, const std::string
 	VINA_FOR_IN(k, order)
 		sorted_out.push_back(new output_type(out_cont[order[k]]));
 	out_cont.swap(sorted_out);
+	return true;
 }
 
 // Applies whichever tether source the user asked for to one parsed model.
@@ -713,7 +717,7 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 
 		const fl out_min_rmsd = 1;
 		out_cont = remove_redundant(out_cont, out_min_rmsd);
-		rank_tethered_poses(m, out_cont, tether_rank);
+		const bool tether_order_applied = rank_tethered_poses(m, out_cont, tether_rank);
 
 		done(verbosity, log);
 
@@ -728,10 +732,28 @@ void do_search(model& m, const boost::optional<model>& ref, const scoring_functi
 		if (!out_cont.empty())
 			best_mode_model.set(out_cont.front().c);
 
+		// Energy window. When tether ranking has reordered out_cont, out_cont[0] is no
+		// longer the lowest-energy pose, so the window has to be measured from the minimum
+		// over all poses, and a pose above the window must be SKIPPED rather than end the
+		// loop, because a later pose can still be inside it. The CPU engine does exactly
+		// this in Vina::pose_energy_limit() together with its
+		// `if (m_tether_order_applied) continue;` branch. Without it this engine drops
+		// poses in penalized mode and reports poses outside the window in deviation mode.
+		double tether_energy_base = out_cont.empty() ? 0.0 : double(out_cont[0].e);
+		if (tether_order_applied)
+			VINA_FOR_IN(ei, out_cont)
+				if (double(out_cont[ei].e) < tether_energy_base)
+					tether_energy_base = double(out_cont[ei].e);
+		const double tether_energy_limit = tether_energy_base + energy_range;
+
 		sz how_many = 0;
 		std::vector<std::string> remarks;
 		VINA_FOR_IN(i, out_cont) {
-			if (how_many >= num_modes || !not_max(out_cont[i].e) || out_cont[i].e > out_cont[0].e + energy_range) break; // check energy_range sanity FIXME
+			if (how_many >= num_modes) break;
+			if (!not_max(out_cont[i].e) || double(out_cont[i].e) > tether_energy_limit) {
+				if (tether_order_applied) continue;
+				break;
+			}
 			++how_many;
 			log << std::setw(4) << i + 1
 				<< "    " << std::setw(9) << std::setprecision(1) << out_cont[i].e; // intermolecular_energies[i];
@@ -866,7 +888,7 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 
 		const fl out_min_rmsd = 1;
 		out_cont = remove_redundant(out_cont, out_min_rmsd);
-		rank_tethered_poses(m, out_cont, tether_rank);
+		const bool tether_order_applied = rank_tethered_poses(m, out_cont, tether_rank);
 
 		done(verbosity, log);
 
@@ -881,10 +903,28 @@ void main_procedure(std::vector<model>& ms, const boost::optional<model>& ref, /
 		if (!out_cont.empty())
 			best_mode_model.set(out_cont.front().c);
 
+		// Energy window. When tether ranking has reordered out_cont, out_cont[0] is no
+		// longer the lowest-energy pose, so the window has to be measured from the minimum
+		// over all poses, and a pose above the window must be SKIPPED rather than end the
+		// loop, because a later pose can still be inside it. The CPU engine does exactly
+		// this in Vina::pose_energy_limit() together with its
+		// `if (m_tether_order_applied) continue;` branch. Without it this engine drops
+		// poses in penalized mode and reports poses outside the window in deviation mode.
+		double tether_energy_base = out_cont.empty() ? 0.0 : double(out_cont[0].e);
+		if (tether_order_applied)
+			VINA_FOR_IN(ei, out_cont)
+				if (double(out_cont[ei].e) < tether_energy_base)
+					tether_energy_base = double(out_cont[ei].e);
+		const double tether_energy_limit = tether_energy_base + energy_range;
+
 		sz how_many = 0;
 		std::vector<std::string> remarks;
 		VINA_FOR_IN(i, out_cont) {
-			if (how_many >= num_modes || !not_max(out_cont[i].e) || out_cont[i].e > out_cont[0].e + energy_range) break; // check energy_range sanity FIXME
+			if (how_many >= num_modes) break;
+			if (!not_max(out_cont[i].e) || double(out_cont[i].e) > tether_energy_limit) {
+				if (tether_order_applied) continue;
+				break;
+			}
 			++how_many;
 			log << std::setw(4) << i + 1
 				<< "    " << std::setw(9) << std::setprecision(1) << out_cont[i].e; // intermolecular_energies[i];
@@ -1237,7 +1277,7 @@ Thank you!\n";
 			pt.analogs_file = pt_analogs;
 			pt.out_dir = pt_out_dir;
 			pt.min_scaffold_frac = (pt_batch || !vm["scaffold_min_frac"].defaulted()) ? scaffold_min_frac : 1.0;
-			// Teshis, kullanicinin dock ederken kullanacagi esikleri kullanmali (§A4).
+			// The diagnostic must use the thresholds the user will dock with.
 			pt.resolve_tol       = tether_resolve_tol;
 			pt.ambiguity_tol     = tether_ambiguity_tol;
 			return pt_batch ? run_prepare_tether_batch(pt) : run_prepare_tether(pt);
