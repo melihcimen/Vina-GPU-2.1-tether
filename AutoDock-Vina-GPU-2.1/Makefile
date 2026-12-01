@@ -2,7 +2,11 @@
 WORK_DIR=$(shell pwd)
 BOOST_LIB_PATH=/usr
 OPENCL_LIB_PATH=/usr
-OPENCL_VERSION=-DOPENCL_2_0
+# -DOPENCL_2_0 selects this project's own API path. CL_TARGET_OPENCL_VERSION is a
+# Khronos header macro: left undefined the headers warn and default to 300, so it is
+# set to the value they were already choosing. commonMacros.h keeps
+# CL_USE_DEPRECATED_OPENCL_3_0_APIS, which is what clCreateCommandQueue needs.
+OPENCL_VERSION=-DOPENCL_2_0 -DCL_TARGET_OPENCL_VERSION=300
 GPU_PLATFORM=-DNVIDIA_PLATFORM
 DOCKING_BOX_SIZE=-DMEDIUM_BOX
 
