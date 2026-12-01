@@ -31,7 +31,7 @@ the CPU fork's `test/engine_checks.sh` (E1, E2) checks.
 | `AutoDock-Vina-GPU-2.1/OpenCL/src/wrapcl.cpp` | Tether buffers created and passed |
 | `AutoDock-Vina-GPU-2.1/lib/main_procedure_cl.cpp` | Tether data uploaded to the device; the real movable-atom count is used instead of a zero sentinel |
 | `AutoDock-Vina-GPU-2.1/lib/model.cpp`, `model.h` | Tether lists carried on the model |
-| `AutoDock-Vina-GPU-2.1/main/main.cpp` | Command-line flags, kept identical to the CPU fork |
+| `AutoDock-Vina-GPU-2.1/main/main.cpp` | Command-line flags, kept identical to the CPU fork; the tethered pose window and the far-anchor warning are ported from the CPU engine |
 
 ## Note on committed binaries
 

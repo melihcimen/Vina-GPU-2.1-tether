@@ -364,7 +364,18 @@ std::vector<tether_reference_atom> read_tether_reference_file(const std::string&
 }
 
 // Attaches one position tether, with the same bounds check + provenance line as the CPU fork.
-void add_tether_to_model(model& m, int atom, double x, double y, double z, double k, double tol, int verbosity) {
+// A --tether_file carries the ENGINE's movable-atom indices, which are a permutation of
+// PDBQT line order, so a file written against line numbers silently anchors the wrong
+// atoms and the run still succeeds. An anchor sitting far from the atom it names is the
+// signature of that mistake. The threshold is a heuristic, not a measured constant: the
+// largest legitimate scaffold alignment residual in this project's own prep output is
+// about 1.8 A, and the index-permutation mistake recorded in the CPU repository's
+// validation/1t46 showed 5.7 A, so 3.0 A separates the two without flagging good input.
+static const double TETHER_ANCHOR_WARN_A = 3.0;
+
+// Returns the distance from the anchor to the atom it names, so a caller adding a
+// batch can report anchors that landed far from their atom (TETHER_ANCHOR_WARN_A).
+double add_tether_to_model(model& m, int atom, double x, double y, double z, double k, double tol, int verbosity) {
 	if (atom < 0 || (sz)atom >= m.num_movable_atoms()) {
 		std::ostringstream msg;
 		msg << "Tether atom index " << atom << " is out of range (ligand has "
@@ -394,6 +405,7 @@ void add_tether_to_model(model& m, int atom, double x, double y, double z, doubl
 		          << " tethered to reference (" << std::setprecision(3) << x << ", " << y << ", " << z << ")"
 		          << " with k=" << k << ", tol=" << tol << "\n";
 	}
+	return std::sqrt(vec_distance_sqr(m.movable_coords((sz)atom), t.ref));
 }
 
 // Resolves each reference COORDINATE to the nearest movable ligand atom.
@@ -620,9 +632,28 @@ void apply_tethers(model& m, const std::string& tether_file, const std::string& 
 			    << MAX_NUM_OF_TETHERS << ".";
 			throw std::runtime_error(msg.str());
 		}
-		VINA_FOR_IN(i, ts)
-			add_tether_to_model(m, (int)ts[i].atom, ts[i].ref[0], ts[i].ref[1], ts[i].ref[2],
-			                    ts[i].k, ts[i].tol, verbosity);
+		sz far_anchors = 0;
+		double worst_anchor = 0.0;
+		VINA_FOR_IN(i, ts) {
+			const double d = add_tether_to_model(m, (int)ts[i].atom, ts[i].ref[0], ts[i].ref[1],
+			                                     ts[i].ref[2], ts[i].k, ts[i].tol, verbosity);
+			if (d > TETHER_ANCHOR_WARN_A) ++far_anchors;
+			if (d > worst_anchor) worst_anchor = d;
+		}
+		// One summary line, not one per atom: a probe run that lists every index with a
+		// dummy reference would otherwise print a warning for every atom in the ligand.
+		if (far_anchors > 0) {
+			std::cerr << std::fixed << std::setprecision(1)
+			          << "WARNING: " << far_anchors << " of " << ts.size()
+			          << " --tether_file anchors are more than " << TETHER_ANCHOR_WARN_A
+			          << " A from the atom they name (worst " << std::setprecision(2)
+			          << worst_anchor << " A).\n"
+			          << "         --tether_file takes the engine's movable-atom indices, which are a\n"
+			          << "         permutation of PDBQT line order, not the line numbers themselves.\n"
+			          << "         Generate the file with the CPU repository's benchmark/make_tether_file.py,\n"
+			          << "         or use --tether_reference, which resolves anchors by proximity.\n"
+			          << std::resetiosflags(std::ios::fixed);
+		}
 	}
 }
 
